@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from '@vben/vite-config';
+import { pluginSkillArchives } from '../../internal/vite-config/src/plugins/plugin-skill-archives';
 import type { DefineApplicationOptions } from '../../internal/vite-config/src/typing';
 import type { ConfigEnv, Plugin, ProxyOptions } from 'vite';
 import { loadEnv } from 'vite';
@@ -612,7 +613,7 @@ const configure: DefineApplicationOptions = async (config?: ConfigEnv) => {
     },
     vite: {
       ...(Object.keys(devDefine).length > 0 ? { define: devDefine } : {}),
-      plugins: [pluginPagesVirtualModule(), staticFaviconPlugin()],
+      plugins: [pluginPagesVirtualModule(), staticFaviconPlugin(), pluginSkillArchives(getPluginViewRoots())],
       build: {
         outDir: websiteOutDir,
         emptyOutDir: true,
