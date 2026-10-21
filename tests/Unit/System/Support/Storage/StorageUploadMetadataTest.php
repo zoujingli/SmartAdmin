@@ -234,6 +234,25 @@ final class StorageUploadMetadataTest extends TestCase
         );
     }
 
+    public function testQiniuActiveDocumentRequiresRelayToControlStoredMimeType(): void
+    {
+        $storage = new QiniuStorage([
+            'domain' => 'cdn.example.com',
+            'bucket' => 'demo-bucket',
+            'region' => 'z0',
+            'access_key' => 'ak',
+            'secret_key' => 'sk',
+        ], []);
+
+        $signed = $storage->upload([
+            'name' => 'ab/document.html.bin',
+            'mime_type' => 'application/octet-stream',
+            'download_name' => 'document.html',
+        ]);
+
+        $this->assertFalse($signed['supported']);
+    }
+
     public function testQiniuDirectUploadTokenUsesPolicySignature(): void
     {
         $storage = new QiniuStorage([

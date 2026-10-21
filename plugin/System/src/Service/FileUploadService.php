@@ -75,6 +75,9 @@ final class FileUploadService
         if ($suffix === '') {
             throw new ErrorResponseException('上传文件缺少后缀名');
         }
+        if (!UploadDriver::isSafeExtension($suffix)) {
+            throw new ErrorResponseException('不允许上传可执行文件或脚本');
+        }
 
         $common = $this->config->getCommonConfig();
         $allowedExtensions = UploadDriver::allowedExtensions($common);
@@ -89,10 +92,11 @@ final class FileUploadService
 
         $this->ensureMimeTypeAllowed($category, $mimeType, $suffix);
         $this->ensureExpectedSizeAllowed($size, $common);
+        $storageMimeType = UploadDriver::storageMimeType($suffix, $mimeType);
 
         $driver = $this->config->resolveUploadMode((string)($payload['driver'] ?? ''));
         $nameType = UploadDriver::normalizeNameType((string)($common['name_type'] ?? UploadDriver::NAME_TYPE_HASH));
-        [$storagePath, $objectName] = $this->makeObjectLocation($originName, $suffix, $hash, $nameType);
+        [$storagePath, $objectName] = $this->makeObjectLocation($originName, $suffix, $hash, $nameType, $mimeType);
 
         $instantAsset = $this->tryFastUpload($driver, $hash, $originName, $category, $principal);
         if ($instantAsset !== null) {
@@ -148,7 +152,7 @@ final class FileUploadService
             $signed = $storage->upload([
                 'download_name' => $originName,
                 'name' => $objectKey,
-                'mime_type' => $mimeType,
+                'mime_type' => $storageMimeType,
                 'expires' => 3600,
             ]);
             if (!(bool)($signed['supported'] ?? false)) {
@@ -174,7 +178,7 @@ final class FileUploadService
                 $session['part_size'] = $partSizeBytes;
                 $session['part_count'] = $partCount;
             } else {
-                $multipart = $storage->initiateMultipartUpload($objectKey, $mimeType, $originName, 3600);
+                $multipart = $storage->initiateMultipartUpload($objectKey, $storageMimeType, $originName, 3600);
                 $session['upload_id'] = (string)($multipart['upload_id'] ?? '');
                 $session['status'] = 'uploading';
             }
@@ -477,7 +481,7 @@ final class FileUploadService
         $driver = (string)$session['driver'];
         $objectKey = $this->objectKey((string)$session['storage_path'], (string)$session['object_name']);
         $this->storageManager->driver($driver)->set($objectKey, $content, false, (string)($session['origin_name'] ?? ''), [
-            'mime_type' => $mimeType,
+            'mime_type' => UploadDriver::storageMimeType((string)$session['suffix'], $mimeType),
         ]);
 
         $asset = $this->createFileRecord($session, $sizeByte, $mimeType, $hash);
@@ -503,7 +507,7 @@ final class FileUploadService
         }
 
         $storage->setFile($objectKey, $path, false, (string)($session['origin_name'] ?? ''), [
-            'mime_type' => $mimeType,
+            'mime_type' => UploadDriver::storageMimeType((string)$session['suffix'], $mimeType),
         ]);
 
         $asset = $this->createFileRecord($session, $sizeByte, $mimeType, $hash);
@@ -660,9 +664,21 @@ final class FileUploadService
      */
     private function ensureMimeTypeAllowed(string $category, string $mimeType, ?string $suffix = null): void
     {
-        $mimeType = strtolower(trim($mimeType));
+        $mimeType = strtolower(trim(explode(';', $mimeType, 2)[0]));
         if ($mimeType === '') {
             throw new ErrorResponseException('无法识别上传文件类型');
+        }
+
+        // 预检和完成共用这道安全检查，禁止通过改后缀或旧上传会话绕过可执行类型拦截。
+        if (($suffix !== null && !UploadDriver::isSafeExtension($suffix)) || in_array($mimeType, [
+            'application/x-httpd-php', 'application/x-httpd-php-source', 'application/x-php', 'text/x-php',
+            'application/x-dosexec', 'application/x-msdownload', 'application/vnd.microsoft.portable-executable',
+            'application/x-executable', 'application/x-pie-executable', 'application/x-sharedlib', 'application/x-mach-binary',
+            'application/x-sh', 'application/x-shellscript', 'text/x-shellscript',
+            'application/javascript', 'application/x-javascript', 'text/javascript',
+            'text/x-python', 'text/x-perl', 'text/x-ruby',
+        ], true)) {
+            throw new ErrorResponseException('不允许上传可执行文件或脚本');
         }
 
         $patterns = [];
@@ -673,7 +689,7 @@ final class FileUploadService
             $patterns = match ($category) {
                 UploadDriver::CATEGORY_IMAGE => ['image/'],
                 UploadDriver::CATEGORY_VIDEO => ['video/'],
-                default => ['application/', 'text/', 'audio/'],
+                default => ['application/', 'text/', 'audio/', 'image/', 'video/', 'font/', 'model/'],
             };
         }
 
@@ -855,8 +871,11 @@ final class FileUploadService
      *
      * @return array{0:string,1:string}
      */
-    private function makeObjectLocation(string $originName, string $suffix, string $hash, string $nameType): array
+    private function makeObjectLocation(string $originName, string $suffix, string $hash, string $nameType, string $mimeType = ''): array
     {
+        // 文件内容保持原样；活动文档和自定义后缀使用静态服务可识别的二进制扩展名，下载仍返回原文件名。
+        $attachment = UploadDriver::requiresAttachment($suffix) || UploadDriver::storageMimeType($suffix, $mimeType) !== $mimeType;
+        $objectSuffix = $suffix . ($attachment ? '.bin' : '');
         if ($nameType === UploadDriver::NAME_TYPE_HASH) {
             if (!preg_match('/^[a-f0-9]{32}$/', $hash)) {
                 throw new ErrorResponseException('哈希命名模式要求传入合法的 MD5 值');
@@ -864,7 +883,7 @@ final class FileUploadService
 
             return [
                 substr($hash, 0, 2),
-                substr($hash, 2) . '.' . $suffix,
+                substr($hash, 2) . '.' . $objectSuffix,
             ];
         }
 
@@ -873,7 +892,7 @@ final class FileUploadService
 
         return [
             $storagePath,
-            sprintf('%s_%s.%s', date('His'), $unique, $suffix),
+            sprintf('%s_%s.%s', date('His'), $unique, $objectSuffix),
         ];
     }
 

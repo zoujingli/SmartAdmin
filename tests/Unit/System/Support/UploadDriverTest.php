@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Tests\Unit\System\Support;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use System\Support\Storage\CosStorage;
 use System\Support\Storage\OssStorage;
@@ -69,6 +70,63 @@ final class UploadDriverTest extends TestCase
     public function testNormalizeAllowExtsRemovesSpacesAndDuplicates(): void
     {
         $this->assertSame('png,jpg,rar', UploadDriver::normalizeAllowExts(' png, JPG ,rar,png '));
+    }
+
+    #[DataProvider('configuredDocumentProvider')]
+    public function testConfiguredDocumentsAreNotRejectedByFileCategory(string $suffix, string $mimeType): void
+    {
+        // 复现后台已经配置后缀、上传预检却被固定 file 分类名单拒绝的真实路径。
+        $common = ['allow_exts' => 'txt,' . $suffix];
+        $this->assertContains($suffix, UploadDriver::allowedExtensions($common));
+        $category = UploadDriver::resolveCategory('file', $mimeType, $suffix);
+        $this->assertTrue(UploadDriver::isCategoryExtensionAllowed($category, $suffix));
+        $this->assertNotContains($suffix, UploadDriver::allowedExtensions(['allow_exts' => 'txt']));
+    }
+
+    public static function configuredDocumentProvider(): array
+    {
+        return [
+            'HTML' => ['html', 'text/html'],
+            'Markdown' => ['md', 'text/markdown'],
+            'Markdown 长后缀' => ['markdown', 'text/plain'],
+            '自定义业务附件' => ['drawio', 'application/xml'],
+            '演示文稿' => ['pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+        ];
+    }
+
+    #[DataProvider('unsafeExtensionProvider')]
+    public function testUnsafeExtensionsCannotBeEnabledByConfiguration(string $suffix): void
+    {
+        $this->assertSame(['txt'], UploadDriver::allowedExtensions(['allow_exts' => 'txt,' . $suffix]));
+        $this->assertFalse(UploadDriver::isCategoryExtensionAllowed('file', $suffix));
+    }
+
+    public static function unsafeExtensionProvider(): array
+    {
+        return array_map(static fn (string $suffix): array => [$suffix], [
+            'php', 'PHP8', 'phtml', 'phar', 'asp', 'aspx', 'jsp', 'cgi', 'sh', 'ps1',
+            'bat', 'cmd', 'exe', 'dll', 'msi', 'js', 'mjs', 'vbs', 'hta', 'htaccess',
+            'php.jpg', '../html', "html\0php",
+        ]);
+    }
+
+    public function testImageAndVideoFieldsStillRejectDocumentExtensions(): void
+    {
+        $this->assertTrue(UploadDriver::isCategoryExtensionAllowed('image', 'png'));
+        $this->assertTrue(UploadDriver::isCategoryExtensionAllowed('video', 'mp4'));
+        $this->assertFalse(UploadDriver::isCategoryExtensionAllowed('image', 'html'));
+        $this->assertFalse(UploadDriver::isCategoryExtensionAllowed('video', 'md'));
+    }
+
+    public function testActiveDocumentsAreStoredAsBinaryAttachments(): void
+    {
+        $this->assertSame('application/octet-stream', UploadDriver::storageMimeType('html', 'text/html'));
+        $this->assertSame('application/octet-stream', UploadDriver::storageMimeType('md', 'text/html'));
+        $this->assertSame('application/octet-stream', UploadDriver::storageMimeType('drawio', 'image/svg+xml'));
+        $this->assertSame('application/octet-stream', UploadDriver::storageMimeType('custom', 'application/octet-stream'));
+        $this->assertTrue(UploadDriver::requiresAttachment('custom'));
+        $this->assertSame('text/markdown', UploadDriver::storageMimeType('md', 'text/markdown'));
+        $this->assertSame('image/png', UploadDriver::storageMimeType('png', 'image/png'));
     }
 
     public function testNormalizeRuntimeConfigKeepsConfiguredAlistActive(): void

@@ -202,6 +202,10 @@ final class QiniuStorage extends AbstractRemoteStorage
     public function upload(array $context = []): array
     {
         $key = $this->normalizeKey((string)($context['name'] ?? ''));
+        // 表单直传沿用浏览器 File 的 MIME，无法固定活动文档的安全类型；交给已有中转回退处理。
+        if (str_ends_with($key, '.bin')) {
+            return ['supported' => false];
+        }
         $expires = max(60, (int)($context['expires'] ?? 3600));
 
         return [

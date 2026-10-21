@@ -14,6 +14,7 @@ namespace Tests\Unit\System\Service;
 use Hyperf\Contract\ConfigInterface;
 use Library\Exception\ErrorResponseException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Swoole\Constant;
 use System\Contract\FilePathUploadStorageInterface;
@@ -31,6 +32,69 @@ use System\Support\UploadDriver;
 #[CoversClass(FileUploadService::class)]
 final class FileUploadServiceTest extends TestCase
 {
+    #[DataProvider('documentMimeProvider')]
+    public function testConfiguredDocumentMimeTypesAreAccepted(string $suffix, string $mimeType): void
+    {
+        $service = $this->makeServiceWithPackageMaxLength(0);
+        $this->assertNull($this->invokePrivate($service, 'ensureMimeTypeAllowed', ['file', $mimeType, $suffix]));
+    }
+
+    public static function documentMimeProvider(): array
+    {
+        return [
+            ['html', 'text/html; charset=utf-8'],
+            ['html', 'application/octet-stream'],
+            ['md', 'text/markdown'],
+            ['md', 'text/plain'],
+            ['md', 'text/html'],
+            ['markdown', 'text/x-markdown'],
+            ['drawio', 'application/xml'],
+            ['woff2', 'font/woff2'],
+        ];
+    }
+
+    #[DataProvider('unsafeMimeProvider')]
+    public function testExecutableMimeTypesCannotBeDisguisedAsConfiguredAttachments(string $mimeType): void
+    {
+        $service = $this->makeServiceWithPackageMaxLength(0);
+        $this->expectException(ErrorResponseException::class);
+        $this->expectExceptionMessage('不允许上传可执行文件或脚本');
+        $this->invokePrivate($service, 'ensureMimeTypeAllowed', ['file', $mimeType, 'custom']);
+    }
+
+    public static function unsafeMimeProvider(): array
+    {
+        return [
+            ['application/x-httpd-php'],
+            ['application/x-dosexec'],
+            ['application/x-executable'],
+            ['application/x-sharedlib'],
+            ['text/x-shellscript'],
+            ['text/javascript; charset=utf-8'],
+        ];
+    }
+
+    public function testKnownFileMimeMismatchIsStillRejected(): void
+    {
+        $service = $this->makeServiceWithPackageMaxLength(0);
+        $this->expectException(ErrorResponseException::class);
+        $this->expectExceptionMessage('上传文件类型与扩展名不匹配');
+        $this->invokePrivate($service, 'ensureMimeTypeAllowed', ['image', 'text/html', 'png']);
+    }
+
+    public function testActiveDocumentsUseNonRenderableObjectNamesForBothNamingModes(): void
+    {
+        $service = $this->makeServiceWithPackageMaxLength(0);
+        foreach (['html', 'htm', 'xhtml', 'svg', 'xml', 'drawio', 'custom'] as $suffix) {
+            foreach ([UploadDriver::NAME_TYPE_HASH, UploadDriver::NAME_TYPE_DATE_RANDOM] as $nameType) {
+                [, $objectName] = $this->invokePrivate($service, 'makeObjectLocation', ['document.' . $suffix, $suffix, md5('document'), $nameType]);
+                $this->assertStringEndsWith('.' . $suffix . '.bin', $objectName);
+            }
+        }
+        [, $objectName] = $this->invokePrivate($service, 'makeObjectLocation', ['document.md', 'md', md5('document'), UploadDriver::NAME_TYPE_HASH, 'text/html']);
+        $this->assertStringEndsWith('.md.bin', $objectName);
+    }
+
     public function testRelayTransportHonorsRuntimeRequestBodyLimit(): void
     {
         $service = $this->makeServiceWithPackageMaxLength(10 * 1024 * 1024);

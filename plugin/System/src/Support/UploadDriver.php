@@ -58,6 +58,18 @@ final class UploadDriver
 
     public const TRANSPORT_DIRECT_MULTIPART = 'direct-multipart';
 
+    /** 可执行程序、服务端脚本和浏览器脚本不能通过租户配置放行。 */
+    private const UNSAFE_EXTENSIONS = [
+        'php', 'phtml', 'pht', 'phps', 'phar', 'asp', 'aspx', 'ashx', 'asmx',
+        'jsp', 'jspx', 'cgi', 'fcgi', 'pl', 'py', 'rb', 'sh', 'bash', 'zsh', 'csh', 'ksh',
+        'exe', 'com', 'dll', 'so', 'dylib', 'msi', 'msp', 'scr', 'bat', 'cmd', 'ps1', 'psm1',
+        'vbs', 'vbe', 'wsf', 'wsh', 'hta', 'js', 'mjs', 'cjs', 'jar', 'war', 'swf',
+        'htaccess', 'htpasswd',
+    ];
+
+    /** 允许配置的活动文档必须以附件保存，避免静态服务或对象存储按网页执行。 */
+    private const ATTACHMENT_EXTENSIONS = ['html', 'htm', 'xhtml', 'xht', 'svg', 'svgz', 'xml', 'xsl', 'xslt', 'mht', 'mhtml'];
+
     /**
      * @return array<int, string>
      */
@@ -237,7 +249,8 @@ final class UploadDriver
     {
         return [
             self::CATEGORY_IMAGE => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico'],
-            self::CATEGORY_FILE => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'zip', 'rar', '7z', 'txt', 'csv', 'json', 'pem', 'p12', 'mp3'],
+            // 普通附件的后缀范围完全由上传配置决定，此处只保留图片/视频专用字段的分类约束。
+            self::CATEGORY_FILE => [],
             self::CATEGORY_VIDEO => ['mp4', 'mov', 'webm', 'm4v', 'avi'],
         ];
     }
@@ -264,6 +277,11 @@ final class UploadDriver
             'rar' => ['application/vnd.rar', 'application/x-rar', 'application/x-rar-compressed', 'application/octet-stream'],
             '7z' => ['application/x-7z-compressed', 'application/octet-stream'],
             'txt' => ['text/plain', 'application/octet-stream'],
+            'html' => ['text/html', 'application/xhtml+xml', 'text/plain', 'application/octet-stream'],
+            'htm' => ['text/html', 'application/xhtml+xml', 'text/plain', 'application/octet-stream'],
+            // Markdown 可以包含原始 HTML，libmagic 可能将其识别为 text/html；存储时统一保护活动内容。
+            'md' => ['text/markdown', 'text/x-markdown', 'text/plain', 'text/html', 'application/octet-stream'],
+            'markdown' => ['text/markdown', 'text/x-markdown', 'text/plain', 'text/html', 'application/octet-stream'],
             'csv' => ['text/csv', 'application/csv', 'text/plain', 'application/vnd.ms-excel', 'application/octet-stream'],
             'json' => ['application/json', 'text/json', 'text/plain'],
             'pem' => ['application/x-pem-file', 'application/octet-stream', 'text/plain'],
@@ -441,13 +459,14 @@ final class UploadDriver
             ? implode(',', array_map(static fn (mixed $item): string => (string)$item, $common['allow_exts']))
             : (string)($common['allow_exts'] ?? '');
 
+        // 后台展示、前端 accept 和上传预检共用同一份有效名单，配置不能覆盖安全禁用规则。
         return array_values(array_unique(array_filter(array_map(
             static function (string $item): string {
                 $item = strtolower(trim($item));
                 return ltrim($item, '.');
             },
             explode(',', $value)
-        ))));
+        ), self::isSafeExtension(...))));
     }
 
     public static function normalizeAllowExts(string $allowExts): string
@@ -484,8 +503,37 @@ final class UploadDriver
 
     public static function isCategoryExtensionAllowed(string $category, string $suffix): bool
     {
+        if (!self::isSafeExtension($suffix) || !in_array($category, self::categories(), true)) {
+            return false;
+        }
         $extensions = self::categoryExtensions()[$category] ?? [];
         return $extensions === [] || in_array(strtolower($suffix), $extensions, true);
+    }
+
+    /** 后缀只能是单个扩展名；危险脚本及 PHP 版本后缀即使配置了也禁止上传。 */
+    public static function isSafeExtension(string $suffix): bool
+    {
+        $suffix = strtolower($suffix);
+        return preg_match('/^[a-z0-9][a-z0-9_-]*$/D', $suffix) === 1
+            && preg_match('/^php[0-9]+$/D', $suffix) !== 1
+            && !in_array($suffix, self::UNSAFE_EXTENSIONS, true);
+    }
+
+    /** 活动文档和未内置识别的后缀按附件保存，兼顾安全与静态链接可用性，不限制可配置范围。 */
+    public static function requiresAttachment(string $suffix): bool
+    {
+        $suffix = strtolower($suffix);
+        return in_array($suffix, self::ATTACHMENT_EXTENSIONS, true)
+            || !isset(self::extensionMimePatterns()[$suffix]);
+    }
+
+    /** 各上传通道都使用安全的对象元数据，Markdown 中的 HTML 也不能作为网页返回。 */
+    public static function storageMimeType(string $suffix, string $mimeType): string
+    {
+        $type = strtolower(trim(explode(';', $mimeType, 2)[0]));
+        return self::requiresAttachment($suffix) || in_array($type, ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml'], true)
+            ? 'application/octet-stream'
+            : $mimeType;
     }
 
     public static function mask(string $value): string
