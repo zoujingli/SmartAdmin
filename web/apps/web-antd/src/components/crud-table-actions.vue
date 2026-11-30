@@ -12,19 +12,19 @@
     >
       <Tooltip v-if="item.action.tooltip" :title="item.action.tooltip">
         <span class="crud-table-actions__content">
-          <i v-if="item.action.icon" :class="item.action.icon" />
+          <IconifyIcon v-if="item.action.icon" :icon="normalizeIcon(item.action.icon)" aria-hidden="true" />
           <span>{{ item.action.label }}</span>
         </span>
       </Tooltip>
       <span v-else class="crud-table-actions__content">
-        <i v-if="item.action.icon" :class="item.action.icon" />
+        <IconifyIcon v-if="item.action.icon" :icon="normalizeIcon(item.action.icon)" aria-hidden="true" />
         <span>{{ item.action.label }}</span>
       </span>
     </Button>
 
     <Dropdown v-if="dropdownActions.length > 0" :trigger="['click']">
       <Button :disabled="rowBusy && !dropdownRunning" :loading="dropdownRunning" size="small" type="link">
-        {{ moreText }}<i class="i-lucide-chevron-down ml-1" />
+        <span>{{ moreText }}</span><IconifyIcon class="ml-1" icon="lucide:chevron-down" aria-hidden="true" />
       </Button>
       <template #overlay>
         <Menu>
@@ -41,12 +41,12 @@
             >
               <Tooltip v-if="entry.item.action.tooltip" :title="entry.item.action.tooltip">
                 <span class="crud-table-actions__content">
-                  <i v-if="entry.item.action.icon" :class="entry.item.action.icon" />
+                  <IconifyIcon v-if="entry.item.action.icon" :icon="normalizeIcon(entry.item.action.icon)" aria-hidden="true" />
                   <span>{{ entry.item.action.label }}</span>
                 </span>
               </Tooltip>
               <span v-else class="crud-table-actions__content">
-                <i v-if="entry.item.action.icon" :class="entry.item.action.icon" />
+                <IconifyIcon v-if="entry.item.action.icon" :icon="normalizeIcon(entry.item.action.icon)" aria-hidden="true" />
                 <span>{{ entry.item.action.label }}</span>
               </span>
               <span v-if="isActionLoading(entry.item)" class="crud-table-actions__pending">{{ loadingText }}</span>
@@ -60,6 +60,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { IconifyIcon } from '@vben/icons';
 import { Button, Dropdown, Menu, MenuItem, Modal, Space, Tooltip } from 'ant-design-vue';
 import { useAsyncAction } from '#/utils/async-action';
 
@@ -166,6 +167,19 @@ const dropdownRunning = computed(() => dropdownActions.value.some((item) => isAc
 
 function normalizedActionGroup(action: CrudTableAction) {
   return String(action.group || '').trim();
+}
+
+function normalizeIcon(icon: string) {
+  if (icon.startsWith('i-')) {
+    const raw = icon.slice(2);
+    const splitIndex = raw.indexOf('-');
+    if (splitIndex > 0) {
+      return `${raw.slice(0, splitIndex)}:${raw.slice(splitIndex + 1)}`;
+    }
+  }
+
+  const match = icon.match(/^icon-\[([a-z0-9]+)--([a-z0-9-]+)\]$/);
+  return match ? `${match[1]}:${match[2]}` : icon;
 }
 
 function isActionLoading(item: CrudTableActionItem) {

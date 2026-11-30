@@ -31,15 +31,15 @@ $envBool = static function (string $key, bool $default): bool {
     return $parsed ?? $default;
 };
 
-// 操作日志输出配置
-$logs = ['logWrite'];
-if ($envBool('APP_DEBUG_XLOG', (bool)env('APP_ENV') === 'dev')) {
+// 应用日志通道：文件写入与控制台输出分别由 APP_WRITE_XLOG、APP_DEBUG_XLOG 控制。
+$logs = $envBool('APP_WRITE_XLOG', true) ? ['logWrite'] : [];
+if ($envBool('APP_DEBUG_XLOG', false)) {
     $logs[] = 'stdout';
 }
 
-// 数据日志输出配置
-$sqls = ['sqlWrite'];
-if ($envBool('APP_DEBUG_XSQL', (bool)env('APP_ENV') === 'dev')) {
+// SQL 日志通道：文件写入与控制台输出分别由 APP_WRITE_XSQL、APP_DEBUG_XSQL 控制。
+$sqls = $envBool('APP_WRITE_XSQL', true) ? ['sqlWrite'] : [];
+if ($envBool('APP_DEBUG_XSQL', false)) {
     $sqls[] = 'stdout';
 }
 

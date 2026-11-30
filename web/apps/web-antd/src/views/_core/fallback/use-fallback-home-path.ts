@@ -1,7 +1,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 
-import backendPluginHomes from 'virtual:xadmin-plugin-backend-homes';
+import backendPluginHomes from 'virtual:smart-plugin-backend-homes';
 
 import { preferences } from '@vben/preferences';
 

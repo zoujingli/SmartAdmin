@@ -1,6 +1,6 @@
 import { createApp, watchEffect } from 'vue';
 
-import { setupPlugins } from 'virtual:xadmin-plugin-setups';
+import { setupPlugins } from 'virtual:smart-plugin-setups';
 
 import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui/es/loading';
@@ -20,6 +20,7 @@ import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
 import { router } from './router';
 import { isProjectFlowProgressDemoRoute } from './router/guard-routes';
+import { installChunkRecovery } from './utils/chunk-recovery';
 import './styles/crud-interactions.css';
 
 async function bootstrap(namespace: string) {
@@ -81,6 +82,7 @@ async function bootstrap(namespace: string) {
 
   // 配置路由及路由守卫
   app.use(router);
+  installChunkRecovery(router, namespace);
 
   // 配置Motion插件
   const { MotionPlugin } = await import('@vben/plugins/motion');

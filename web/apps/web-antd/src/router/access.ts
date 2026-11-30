@@ -12,10 +12,10 @@ import { coreMenuApiService } from '#/api';
 import { BasicLayout, IFrameView } from '#/layouts';
 import { $t } from '#/locales';
 
-import pluginPageMap from 'virtual:xadmin-plugin-pages';
+import pluginPageMap from 'virtual:smart-plugin-pages';
 
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
-const loadingMenuMessageKey = 'xadmin-loading-menu';
+const loadingMenuMessageKey = 'smart-loading-menu';
 
 async function generateAccess(options: GenerateMenuAndRoutesOptions) {
   const pageMap: ComponentRecordType = {

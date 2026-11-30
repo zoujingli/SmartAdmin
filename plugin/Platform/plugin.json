@@ -1,0 +1,765 @@
+{
+  "plugin": {
+    "code": "platform",
+    "name": "平台管理",
+    "version": "1.0.0",
+    "description": "提供平台运维、客户、权限、日志、文件和平台参数等基础后台能力。",
+    "view_root": "stc/view",
+    "language_root": "stc/languages",
+    "migration_root": "stc/migrations"
+  },
+  "apps": [
+    {
+      "id": 180,
+      "name": "平台概览",
+      "code": "platform.overview.index",
+      "route": "/platform/overview",
+      "icon": "lucide:database",
+      "sort": 30,
+      "type": "M",
+      "view": "overview/index.vue",
+      "module": {
+        "key": "overview",
+        "summary": "平台运行态、配置和模块能力总览。",
+        "features": [
+          "平台信息",
+          "配置管理",
+          "模块矩阵",
+          "在线概览"
+        ]
+      },
+      "permissions": [
+        {
+          "id": 1801,
+          "name": "保存配置",
+          "code": "platform.overview.save",
+          "sort": 10
+        },
+        {
+          "id": 1802,
+          "name": "清理缓存",
+          "code": "platform.overview.clear-cache",
+          "sort": 20
+        }
+      ]
+    },
+    {
+      "id": 300,
+      "name": "客户管理",
+      "route": "/platform/customer",
+      "component": "BasicLayout",
+      "icon": "lucide:building-2",
+      "sort": 29,
+      "type": "D",
+      "redirect": "/platform/tenant",
+      "menus": [
+        {
+          "id": 210,
+          "name": "客户管理",
+          "code": "platform.tenant.index",
+          "route": "/platform/tenant",
+          "icon": "lucide:building-2",
+          "sort": 10,
+          "view": "tenant/index.vue",
+          "module": {
+            "key": "tenant",
+            "summary": "客户启停、到期回收与平台客户生命周期管理中心。",
+            "features": [
+              "分页检索",
+              "状态管理",
+              "到期管理",
+              "客户开通"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 2101,
+              "name": "新增客户",
+              "code": "platform.tenant.create",
+              "sort": 10
+            },
+            {
+              "id": 2102,
+              "name": "编辑客户",
+              "code": "platform.tenant.update",
+              "sort": 20
+            },
+            {
+              "id": 2103,
+              "name": "删除客户",
+              "code": "platform.tenant.delete",
+              "sort": 30
+            },
+            {
+              "id": 2104,
+              "name": "导出客户",
+              "code": "platform.tenant.export",
+              "sort": 40
+            },
+            {
+              "id": 2105,
+              "name": "恢复客户",
+              "code": "platform.tenant.recovery",
+              "sort": 50
+            },
+            {
+              "id": 2106,
+              "name": "彻底删除客户",
+              "code": "platform.tenant.real-delete",
+              "sort": 60
+            },
+            {
+              "id": 2107,
+              "name": "维护客户域名",
+              "code": "platform.tenant.domain",
+              "sort": 70
+            }
+          ]
+        },
+        {
+          "id": 211,
+          "name": "数据管理",
+          "code": "platform.workspace.index",
+          "route": "/platform/workspace",
+          "icon": "lucide:database",
+          "sort": 9,
+          "view": "tenant/workspace.vue",
+          "module": {
+            "key": "workspace",
+            "summary": "独立库登记、检查、升级和恢复。",
+            "features": [
+              "登记和切换独立库",
+              "检查数据库",
+              "首次初始化",
+              "升级结构",
+              "重新初始化客户数据"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 2111,
+              "name": "登记和切换独立库",
+              "code": "platform.workspace.bind",
+              "sort": 10
+            },
+            {
+              "id": 2112,
+              "name": "检查数据库",
+              "code": "platform.workspace.check",
+              "sort": 20
+            },
+            {
+              "id": 2113,
+              "name": "首次初始化",
+              "code": "platform.workspace.initialize",
+              "sort": 30
+            },
+            {
+              "id": 2114,
+              "name": "升级结构",
+              "code": "platform.workspace.upgrade",
+              "sort": 40
+            },
+            {
+              "id": 2115,
+              "name": "重新初始化客户数据",
+              "code": "platform.workspace.reset",
+              "sort": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 400,
+      "name": "账号权限",
+      "route": "/platform/access",
+      "component": "BasicLayout",
+      "icon": "lucide:shield-check",
+      "sort": 28,
+      "type": "D",
+      "redirect": "/platform/user",
+      "menus": [
+        {
+          "id": 110,
+          "name": "平台用户",
+          "code": "platform.user.index",
+          "route": "/platform/user",
+          "icon": "lucide:users",
+          "sort": 60,
+          "view": "user/index.vue",
+          "module": {
+            "key": "user",
+            "summary": "平台用户、角色和账号状态管理的统一入口。",
+            "features": [
+              "分页检索",
+              "状态管理",
+              "重置密码",
+              "角色分配"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 1101,
+              "name": "新增用户",
+              "code": "platform.user.create",
+              "sort": 10
+            },
+            {
+              "id": 1102,
+              "name": "编辑用户",
+              "code": "platform.user.update",
+              "sort": 20
+            },
+            {
+              "id": 1103,
+              "name": "删除用户",
+              "code": "platform.user.delete",
+              "sort": 30
+            },
+            {
+              "id": 1104,
+              "name": "重置密码",
+              "code": "platform.user.reset-password",
+              "sort": 40
+            },
+            {
+              "id": 1105,
+              "name": "导出用户",
+              "code": "platform.user.export",
+              "sort": 50
+            },
+            {
+              "id": 1106,
+              "name": "恢复用户",
+              "code": "platform.user.recovery",
+              "sort": 60
+            },
+            {
+              "id": 1107,
+              "name": "彻底删除用户",
+              "code": "platform.user.real-delete",
+              "sort": 70
+            }
+          ]
+        },
+        {
+          "id": 120,
+          "name": "角色管理",
+          "code": "platform.role.index",
+          "route": "/platform/role",
+          "icon": "lucide:shield",
+          "sort": 30,
+          "view": "role/index.vue",
+          "module": {
+            "key": "role",
+            "summary": "角色授权与权限节点分配中心。",
+            "features": [
+              "分页检索",
+              "状态管理",
+              "角色授权",
+              "节点绑定",
+              "用户查看"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 1201,
+              "name": "新增角色",
+              "code": "platform.role.create",
+              "sort": 10
+            },
+            {
+              "id": 1202,
+              "name": "编辑角色",
+              "code": "platform.role.update",
+              "sort": 20
+            },
+            {
+              "id": 1203,
+              "name": "删除角色",
+              "code": "platform.role.delete",
+              "sort": 30
+            },
+            {
+              "id": 1204,
+              "name": "分配权限",
+              "code": "platform.role.assign",
+              "sort": 40
+            },
+            {
+              "id": 1205,
+              "name": "导出角色",
+              "code": "platform.role.export",
+              "sort": 50
+            },
+            {
+              "id": 1206,
+              "name": "恢复角色",
+              "code": "platform.role.recovery",
+              "sort": 60
+            },
+            {
+              "id": 1207,
+              "name": "彻底删除角色",
+              "code": "platform.role.real-delete",
+              "sort": 70
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 500,
+      "name": "平台资源",
+      "route": "/platform/content",
+      "component": "BasicLayout",
+      "icon": "lucide:folder-kanban",
+      "sort": 27,
+      "type": "D",
+      "redirect": "/platform/notice",
+      "menus": [
+        {
+          "id": 220,
+          "name": "通知中心",
+          "code": "platform.notice.index",
+          "route": "/platform/notice",
+          "icon": "lucide:bell-ring",
+          "sort": 20,
+          "view": "notice/index.vue",
+          "module": {
+            "key": "notice",
+            "summary": "公告发布、精确投放、收件箱与右上角通知铃铛的统一中心。",
+            "features": [
+              "我的通知",
+              "通知管理",
+              "回收站",
+              "指定用户投放"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 2201,
+              "name": "新增公告",
+              "code": "platform.notice.create",
+              "sort": 10
+            },
+            {
+              "id": 2202,
+              "name": "编辑公告",
+              "code": "platform.notice.update",
+              "sort": 20
+            },
+            {
+              "id": 2203,
+              "name": "删除公告",
+              "code": "platform.notice.delete",
+              "sort": 30
+            },
+            {
+              "id": 2204,
+              "name": "发布公告",
+              "code": "platform.notice.publish",
+              "sort": 40
+            },
+            {
+              "id": 2205,
+              "name": "恢复公告",
+              "code": "platform.notice.recovery",
+              "sort": 50
+            },
+            {
+              "id": 2206,
+              "name": "彻底删除公告",
+              "code": "platform.notice.real-delete",
+              "sort": 60
+            },
+            {
+              "id": 2207,
+              "name": "更新公告状态",
+              "code": "platform.notice.status",
+              "sort": 70
+            },
+            {
+              "id": 2208,
+              "name": "导出公告",
+              "code": "platform.notice.export",
+              "sort": 80
+            }
+          ]
+        },
+        {
+          "id": 160,
+          "name": "文件管理",
+          "code": "platform.file.index",
+          "route": "/platform/file",
+          "icon": "lucide:folder-open",
+          "sort": 10,
+          "view": "file/index.vue",
+          "module": {
+            "key": "file",
+            "summary": "统一文件记录、上传通道配置和上传运行时规则中心。",
+            "features": [
+              "文件列表",
+              "回收站",
+              "上传配置",
+              "本地上传",
+              "OSS 直传"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 1601,
+              "name": "上传文件",
+              "code": "platform.file.upload",
+              "sort": 10
+            },
+            {
+              "id": 1602,
+              "name": "编辑文件",
+              "code": "platform.file.update",
+              "sort": 20
+            },
+            {
+              "id": 1603,
+              "name": "删除文件",
+              "code": "platform.file.delete",
+              "sort": 30
+            },
+            {
+              "id": 1604,
+              "name": "恢复文件",
+              "code": "platform.file.recovery",
+              "sort": 40
+            },
+            {
+              "id": 1605,
+              "name": "彻底删除文件",
+              "code": "platform.file.real-delete",
+              "sort": 50
+            },
+            {
+              "id": 1606,
+              "name": "维护上传通道配置",
+              "code": "platform.file.upload-config",
+              "sort": 60
+            },
+            {
+              "id": 1607,
+              "name": "导出文件",
+              "code": "platform.file.export",
+              "sort": 70
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 600,
+      "name": "平台配置",
+      "route": "/platform/config",
+      "component": "BasicLayout",
+      "icon": "lucide:settings-2",
+      "sort": 26,
+      "type": "D",
+      "redirect": "/platform/setting",
+      "menus": [
+        {
+          "id": 190,
+          "name": "平台参数",
+          "code": "platform.setting.index",
+          "route": "/platform/setting",
+          "icon": "lucide:sliders-horizontal",
+          "sort": 20,
+          "view": "setting/index.vue",
+          "module": {
+            "key": "setting",
+            "summary": "平台品牌、登录展示、Logo、版权与备案参数维护。",
+            "features": [
+              "品牌参数",
+              "登录展示",
+              "Logo 上传",
+              "版权备案"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 1901,
+              "name": "保存平台参数",
+              "code": "platform.setting.save",
+              "sort": 10
+            }
+          ]
+        },
+        {
+          "id": 175,
+          "name": "数据字典",
+          "code": "platform.dict.index",
+          "route": "/platform/dict",
+          "icon": "lucide:book-open-text",
+          "sort": 10,
+          "view": "dict/index.vue",
+          "module": {
+            "key": "dict",
+            "summary": "平台全局数据字典分类和字典项维护中心。",
+            "features": [
+              "分类管理",
+              "字典项维护",
+              "状态管理",
+              "选项接口"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 1751,
+              "name": "新增字典",
+              "code": "platform.dict.create",
+              "sort": 10
+            },
+            {
+              "id": 1752,
+              "name": "编辑字典",
+              "code": "platform.dict.update",
+              "sort": 20
+            },
+            {
+              "id": 1753,
+              "name": "删除字典",
+              "code": "platform.dict.delete",
+              "sort": 30
+            },
+            {
+              "id": 1754,
+              "name": "导出字典",
+              "code": "platform.dict.export",
+              "sort": 40
+            },
+            {
+              "id": 1755,
+              "name": "恢复字典",
+              "code": "platform.dict.recovery",
+              "sort": 50
+            },
+            {
+              "id": 1756,
+              "name": "彻底删除字典",
+              "code": "platform.dict.real-delete",
+              "sort": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 700,
+      "name": "系统运维",
+      "route": "/platform/ops",
+      "component": "BasicLayout",
+      "icon": "lucide:activity",
+      "sort": 25,
+      "type": "D",
+      "redirect": "/platform/logs/action",
+      "menus": [
+        {
+          "id": 2209,
+          "name": "审计日志",
+          "route": "/platform/audit",
+          "component": "BasicLayout",
+          "icon": "lucide:clipboard-check",
+          "sort": 40,
+          "type": "D",
+          "redirect": "/platform/logs/action",
+          "menus": [
+            {
+              "id": 150,
+              "name": "操作日志",
+              "code": "platform.logs.action.index",
+              "route": "/platform/logs/action",
+              "icon": "lucide:file-text",
+              "sort": 20,
+              "view": "logs/action/index.vue",
+              "module": {
+                "key": "logs-action",
+                "summary": "登录与操作日志的查询、分析和清理中心。",
+                "features": [
+                  "日志列表",
+                  "统计分析",
+                  "清空回收",
+                  "请求追踪"
+                ]
+              },
+              "permissions": [
+                {
+                  "id": 1501,
+                  "name": "删除日志",
+                  "code": "platform.logs.action.delete",
+                  "sort": 10
+                },
+                {
+                  "id": 1502,
+                  "name": "清空日志",
+                  "code": "platform.logs.action.clear",
+                  "sort": 20
+                },
+                {
+                  "id": 1503,
+                  "name": "导出日志",
+                  "code": "platform.logs.action.export",
+                  "sort": 30
+                },
+                {
+                  "id": 1504,
+                  "name": "恢复日志",
+                  "code": "platform.logs.action.recovery",
+                  "sort": 40
+                },
+                {
+                  "id": 1505,
+                  "name": "彻底删除日志",
+                  "code": "platform.logs.action.real-delete",
+                  "sort": 50
+                }
+              ]
+            },
+            {
+              "id": 155,
+              "name": "变更日志",
+              "code": "platform.logs.change.index",
+              "route": "/platform/logs/change",
+              "icon": "lucide:file-diff",
+              "sort": 10,
+              "view": "logs/change/index.vue",
+              "module": {
+                "key": "logs-change",
+                "summary": "业务数据变更明细的独立检索与审计中心。",
+                "features": [
+                  "变更列表",
+                  "字段差异",
+                  "对象追踪",
+                  "关联操作"
+                ]
+              },
+              "permissions": [
+                {
+                  "id": 1551,
+                  "name": "导出变更日志",
+                  "code": "platform.logs.change.export",
+                  "sort": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 2210,
+          "name": "在线会话",
+          "code": "platform.session.index",
+          "route": "/platform/session",
+          "icon": "lucide:monitor-check",
+          "sort": 30,
+          "view": "session/index.vue",
+          "module": {
+            "key": "platform-session",
+            "summary": "查看平台账号活跃会话并按单会话撤销访问权限。",
+            "features": [
+              "账号筛选",
+              "活跃统计",
+              "单会话撤销"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 2211,
+              "name": "撤销在线会话",
+              "code": "platform.session.revoke",
+              "sort": 10
+            }
+          ]
+        },
+        {
+          "id": 195,
+          "name": "服务监控",
+          "code": "platform.monitor.index",
+          "route": "/platform/monitor",
+          "icon": "lucide:server-cog",
+          "sort": 10,
+          "view": "monitor/index.vue",
+          "module": {
+            "key": "platform-monitor",
+            "summary": "查看当前节点服务器指标、运行环境和常驻进程健康状态。",
+            "features": [
+              "CPU 与内存",
+              "磁盘容量",
+              "进程健康",
+              "系统版本"
+            ]
+          },
+          "permissions": []
+        },
+        {
+          "id": 185,
+          "name": "任务管理",
+          "code": "platform.scheduler.task.index",
+          "route": "/platform/scheduler/task",
+          "icon": "lucide:calendar-clock",
+          "sort": 20,
+          "view": "scheduler/task/index.vue",
+          "module": {
+            "key": "scheduler-task",
+            "summary": "Platform 默认调度进程、白名单任务计划和执行日志管理中心。",
+            "features": [
+              "白名单任务",
+              "可视化周期",
+              "立即执行",
+              "执行日志"
+            ]
+          },
+          "permissions": [
+            {
+              "id": 1851,
+              "name": "新增任务",
+              "code": "platform.scheduler.task.create",
+              "sort": 10
+            },
+            {
+              "id": 1852,
+              "name": "编辑任务",
+              "code": "platform.scheduler.task.update",
+              "sort": 20
+            },
+            {
+              "id": 1853,
+              "name": "删除任务",
+              "code": "platform.scheduler.task.delete",
+              "sort": 30
+            },
+            {
+              "id": 1854,
+              "name": "更新任务状态",
+              "code": "platform.scheduler.task.status",
+              "sort": 40
+            },
+            {
+              "id": 1855,
+              "name": "立即执行任务",
+              "code": "platform.scheduler.task.run",
+              "sort": 50
+            },
+            {
+              "id": 1856,
+              "name": "查看执行日志",
+              "code": "platform.scheduler.log.index",
+              "sort": 60
+            },
+            {
+              "id": 1857,
+              "name": "读取异步任务状态",
+              "code": "platform.task.status",
+              "sort": 70
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

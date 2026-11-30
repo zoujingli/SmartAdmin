@@ -20,7 +20,6 @@
                 fieldName: 'username',
                 label: $t('authentication.username'),
                 rules: z.string().min(1, { message: $t('authentication.usernameTip') }),
-                defaultValue: 'admin',
             },
             {
                 component: 'VbenInputPassword',
@@ -30,11 +29,11 @@
                 fieldName: 'password',
                 label: $t('authentication.password'),
                 rules: z.string().min(1, { message: $t('authentication.passwordTip') }),
-                defaultValue: 'admin',
             },
             {
                 component: markRaw(SliderCaptcha),
                 fieldName: 'captcha',
+                label: $t('authentication.verify'),
                 rules: z.boolean().refine((value) => value, {
                     message: $t('authentication.verifyRequiredTip'),
                 }),
@@ -49,6 +48,7 @@
     <AuthenticationLogin
         :form-schema="formSchema"
         :loading="authStore.loginLoading"
+        :show-field-labels="true"
         :show-code-login="false"
         :show-forget-password="false"
         :show-qrcode-login="false"

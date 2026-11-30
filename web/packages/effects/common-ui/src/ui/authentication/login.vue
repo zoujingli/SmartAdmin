@@ -33,6 +33,7 @@ const props = withDefaults(defineProps<Props>(), {
   rememberMeKey: '',
   registerPath: '',
   showCodeLogin: true,
+  showFieldLabels: false,
   showForgetPassword: true,
   showQrcodeLogin: true,
   showRegister: true,
@@ -50,9 +51,10 @@ const emit = defineEmits<{
 const [Form, formApi] = useVbenForm(
   reactive({
     commonConfig: {
-      hideLabel: true,
+      hideLabel: !props.showFieldLabels,
       hideRequiredMark: true,
     },
+    layout: props.showFieldLabels ? 'vertical' : undefined,
     schema: computed(() => props.formSchema),
     showDefaultActions: false,
   }),
@@ -121,6 +123,7 @@ defineExpose({
       </Title>
     </slot>
 
+    <slot name="form-before"></slot>
     <Form />
 
     <div
@@ -154,6 +157,7 @@ defineExpose({
       :loading="loading"
       aria-label="login"
       class="w-full"
+      size="lg"
       @click="handleSubmit"
     >
       {{ submitButtonText || $t('common.login') }}
@@ -166,6 +170,7 @@ defineExpose({
       <VbenButton
         v-if="showCodeLogin"
         class="w-1/2"
+        size="lg"
         variant="outline"
         @click="handleGo(codeLoginPath)"
       >
@@ -174,6 +179,7 @@ defineExpose({
       <VbenButton
         v-if="showQrcodeLogin"
         class="ml-4 w-1/2"
+        size="lg"
         variant="outline"
         @click="handleGo(qrCodeLoginPath)"
       >

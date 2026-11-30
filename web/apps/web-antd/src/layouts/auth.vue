@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router';
 import { AuthPageLayout } from '@vben/layouts';
 import { preferences } from '@vben/preferences';
 
-import { coreAuthApiService } from '#/api';
+import { coreAuthApiService, getAuthLoginPath } from '#/api';
 import { $t } from '#/locales';
 import { applyUiMetaPreferences } from '#/preferences/user-preferences';
 
@@ -18,7 +18,7 @@ const pageTitle = computed(() => loginTitle.value || $t('authentication.pageTitl
 const pageDescription = computed(() => loginDescription.value || $t('authentication.pageDesc'));
 
 function goHome() {
-  void router.push('/');
+  void router.push(getAuthLoginPath());
 }
 
 onMounted(async () => {

@@ -172,7 +172,7 @@ describe('CrudTableActions', () => {
     const wrapper = mountActions({
       actions: [
         { label: '查看' },
-        { label: '编辑', icon: 'i-lucide-pencil', tooltip: '编辑记录' },
+        { label: '编辑', icon: 'icon-[lucide--pencil]', tooltip: '编辑记录' },
         { label: '同步' },
         { danger: true, label: '删除' },
       ],

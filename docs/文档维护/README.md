@@ -22,7 +22,7 @@
 | 在线调试 | `assets/api-tester.css`、`api-tester.js` |
 | 翻页 | `docsify-pagination` 提供上一章节/下一章节卡片 |
 
-调整样式、脚本或导航结构时，必须同步 [文档系统部署](./文档系统部署.md) 和 `xadmin:docs:check` 校验项。
+调整样式、脚本或导航结构时，必须同步 [文档系统部署](./文档系统部署.md) 和 `smart:docs:check` 校验项。
 
 ## 维护原则
 
@@ -32,7 +32,7 @@
 - 补充专题必须服务主线文档，避免形成第二套口径
 - 源码模式、CI 模式、发布二进制模式必须分开描述，不能把开发迁移、插件安装或构建命令写成生产运行步骤
 - 会员授权插件可以公开能力和接口文档，但必须标清源码、ZIP 和安装使用不随开源版分发
-- 接口文档必须来自 Controller、继承 CRUD、Service、Mapper、Model 和前端表单，不能只按页面名称或历史习惯补路径
+- 接口文档必须来自 Controller、继承 CRUD、Service、Model 和前端表单，查询与数据范围同时核对 Mapper，不能只按页面名称或历史习惯补路径
 
 ## 当前主线
 
@@ -55,9 +55,8 @@
 
 | 口径 | 必须保持一致 |
 |------|--------------|
-| 命令入口 | 统一使用 `./bin/smart.php`；生产必须显式 `start`；旧入口不再作为维护口径 |
-| 插件机制 | 本地 Composer path 包 + Provider + `plugin.json` + 菜单/节点同步 + Web 编译期扫描 |
-| 插件命令 | `xadmin:plugin:*` 仅源码/CI 可用，发布 Phar/SFX 不注册动态插件命令 |
+| 插件机制 | 本地 Composer path 包 + Provider + `plugin.json` 清单加载 + 鉴权节点注册 + Web 编译期扫描 |
+| 插件命令 | `smart:plugin:*` 仅源码/CI 可用，发布 Phar/SFX 不注册动态插件命令 |
 | 发布升级 | 正式安装升级使用 release 安装包与 restore dry-run，不在生产二进制执行 migrate |
 | 接口示例 | 请求/响应都用 JSONC，保留 `code/info/data/path`，并带中文注释和 `api-test` 调试块 |
 | 授权边界 | “文档可见”不等于“开源版包含源码或 ZIP” |

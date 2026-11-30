@@ -125,8 +125,7 @@ PROFILES: dict[str, RepositoryProfile] = {
         patterns=(
             ('基础库能力', ('plugin/Library/',)),
             ('构建器能力', ('plugin/Builder/',)),
-            ('系统基础插件', ('plugin/System/',)),
-            ('微信客户端开源插件', ('plugin/WechatClient/',)),
+            ('平台与客户系统插件', ('plugin/Platform/', 'plugin/System/')),
             ('Web 通用壳与前端宿主', ('web/',)),
             ('发布导出与 ZIP 打包链路', ('.github/tools/' + 'release/', '.github/workflows/release.yml')),
             *COMMON_PATTERNS,
@@ -141,16 +140,15 @@ PROFILES: dict[str, RepositoryProfile] = {
         release_scope='发布开源核心、Web 通用壳、公开插件、全生态文档、测试与开源插件 ZIP；不包含私有/商用插件源码或会员插件 ZIP。',
         capabilities=(
             'RBAC 权限、数据范围、租户隔离和统一响应约定',
-            'System 与 WechatClient 开源插件源码与页面',
+            'Platform 平台控制端与 System 客户系统端 开源插件源码与页面',
             '源码环境可通过 ZIP 安装或使用 --force 更新插件，再重新执行 Composer 更新和前端构建',
             'Web 通用壳、插件路由/鉴权/菜单消费与前端构建宿主',
             '基于 SmartAdminLibrary 与 SmartAdminBuilder 的安装、构建和发布基础能力',
         ),
         patterns=(
-            ('系统管理插件', ('plugin/System/',)),
-            ('微信客户端插件', ('plugin/WechatClient/',)),
+            ('平台与客户系统插件', ('plugin/Platform/', 'plugin/System/')),
+            ('应用配置与插件迁移', ('config/', 'plugin/*/stc/migrations/')),
             ('Web 通用壳与前端运行库', ('web/',)),
-            ('应用配置与插件迁移', ('config/', 'plugin/System/stc/migrations/', 'plugin/WechatClient/stc/migrations/')),
             *COMMON_PATTERNS,
         ),
     ),
@@ -181,10 +179,10 @@ PROFILES: dict[str, RepositoryProfile] = {
         package='zoujingli/smart-admin-builder',
         visibility='Public：Apache-2.0 开源构建器 Composer 包，供 SmartAdmin 发布打包复用。',
         license='Apache-2.0',
-        positioning='SmartAdmin Phar/SFX 构建器，负责配置 AST 改写、源码加固、前端资源归档和二进制产物生成。',
+        positioning='SmartAdmin Phar 构建器，负责配置 AST 改写、源码加固和前端资源归档。',
         release_scope='发布独立 Composer 包，供正式环境直接 composer require；源码只由 SmartAdminDeveloper 自动导出同步。',
         capabilities=(
-            'Hyperf 项目 Phar/SFX 打包入口与构建命令',
+            'Hyperf 项目 Phar 打包入口与构建命令',
             '配置 AST 改写和生产配置收敛',
             '一方源码压缩、字符串处理与源码加固运行时',
             '前端 dist.zip 归档与二进制构建流程衔接',
@@ -341,19 +339,19 @@ def version_highlights(repository: str, profile: RepositoryProfile, files: list[
 
     lines: list[str] = []
     # 版本重点优先使用文件路径识别真实影响面；同步仓提交标题可能相似，不能只靠 commit subject 生成千篇一律的正文。
-    if has_path(files, 'bin/smart.php', 'composer.json', '.php-sfx-packer.php'):
+    if has_path(files, 'bin/smart.php', 'composer.json', 'plugin/Builder/src/Support/ReleaseBuild.php'):
         lines.append('- 命令入口：源码命令统一到 `bin/smart.php`，Composer、CI、插件管理和发布构建脚本保持同一入口。')
     if has_path(files, '.github/release/', '.github/workflows/release', '.github/tools/release/'):
         lines.append('- 发布自动化：Release 正文改为版本重点优先，并支持同名 Tag 替换时用旧 SHA 作为对比基线，减少重复仓库介绍和全量文件噪声。')
-    if has_path(files, 'plugin/Library/Middleware/DemoMiddleware.php', '.env.example', 'config/autoload/cache.php', 'docs/index.html'):
+    if has_path(files, 'plugin/Library/Middleware/DemoMiddleware.php', 'plugin/Library/src/Middleware/DemoMiddleware.php', '.env.example', 'config/autoload/cache.php', 'docs/index.html'):
         lines.append('- 演示环境：补充 `APP_ENV=demo` 关键写操作保护、默认在线演示地址和 SmartAdmin 默认缓存/应用标识。')
 
-    if repository.endswith('/SmartAdmin') and has_path(files, 'plugin/System/', 'plugin/WechatClient/'):
+    if repository.endswith('/SmartAdmin') and has_path(files, 'plugin/Platform/', 'plugin/System/'):
         lines.append('- 开源主仓：同步公开插件源码、Web 宿主和文档，可直接用于社区安装与二次开发。')
-    elif repository.endswith('/SmartAdminLibrary') and has_path(files, 'Command/', 'Support/', 'Core', 'Service/', 'Middleware/'):
+    elif repository.endswith('/SmartAdminLibrary') and has_path(files, 'Command/', 'src/Command/', 'Support/', 'src/Support/', 'Core', 'src/Core', 'Service/', 'src/Service/', 'Middleware/', 'src/Middleware/'):
         lines.append('- 基础库：同步 Core、命令、中间件、插件管理和发布升级支撑能力，供主项目与插件复用。')
-    elif repository.endswith('/SmartAdminBuilder') and has_path(files, 'Command.php', 'Provider.php', 'Support/', 'Ast/'):
-        lines.append('- 构建器：同步 Phar/SFX 打包、配置改写、源码加固和前端归档能力。')
+    elif repository.endswith('/SmartAdminBuilder') and has_path(files, 'Command.php', 'src/Command.php', 'Provider.php', 'src/Provider.php', 'Support/', 'src/Support/', 'Ast/', 'src/Ast/'):
+        lines.append('- 构建器：同步 Phar 打包、配置改写、源码加固和前端归档能力。')
 
     for key in ('feat', 'fix', 'security', 'frontend', 'plugin', 'release'):
         if grouped[key]:
@@ -373,14 +371,14 @@ def version_highlights(repository: str, profile: RepositoryProfile, files: list[
 
 def upgrade_notes(repository: str, files: list[str]) -> list[str]:
     lines: list[str] = []
-    if has_path(files, 'bin/smart.php', 'composer.json', '.php-sfx-packer.php'):
+    if has_path(files, 'bin/smart.php', 'composer.json', 'plugin/Builder/src/Support/ReleaseBuild.php'):
         lines.append('- 源码命令请改用 `./bin/smart.php`；生产进程管理器必须显式执行 `./bin/smart.php start`，无参数入口只用于本地开发 watch。')
     if has_path(files, '.github/release/', '.github/workflows/release', '.github/tools/release/'):
         lines.append('- 维护者如需重跑同名版本 Release，可传入 `previous_ref` 或依赖 Tag push 的 before SHA 保持对比范围准确。')
-    if has_path(files, 'plugin/Library/Middleware/DemoMiddleware.php', '.env.example'):
+    if has_path(files, 'plugin/Library/Middleware/DemoMiddleware.php', 'plugin/Library/src/Middleware/DemoMiddleware.php', '.env.example'):
         lines.append('- 演示环境使用 `APP_ENV=demo`；正式环境仍应使用 `dev` 或 `prod`，避免误拦截真实写操作。')
     if repository in {DEVELOPER_REPO, 'zoujingli/SmartAdmin'}:
-        lines.append('- 使用源码部署后，如插件前端或菜单权限变化，请重新执行依赖安装、菜单/节点同步和前端构建。')
+        lines.append('- 使用源码部署后，如插件清单、权限 code 或插件前端变化，请重新执行清单检查、鉴权节点注册和前端构建。')
     if not lines:
         lines.append('- 本版本未标记必须人工迁移的破坏性步骤；正式升级仍建议先执行现有测试、构建和 release dry-run。')
     return lines
@@ -389,12 +387,12 @@ def upgrade_notes(repository: str, files: list[str]) -> list[str]:
 def asset_notes(repository: str, profile: RepositoryProfile) -> list[str]:
     if repository == DEVELOPER_REPO:
         return [
-            '- Developer Release：包含全量插件 ZIP（文件名后缀使用本次 Tag）、`plugins-manifest.json`、三平台 SFX 二进制、`binary-manifest.json` 与 `SHA256SUMS`。',
+            '- Developer Release：包含全量插件 ZIP（文件名后缀使用本次 Tag）、`plugins-manifest.json`、Linux x64/a64 与 macOS a64 SFX 二进制、`binary-manifest.json` 与 `SHA256SUMS`。',
             '- 私有/商用插件 ZIP 只面向内部或授权交付，不作为公开 Composer 包分发。',
         ]
     if repository.endswith('/SmartAdmin'):
         return [
-            '- SmartAdmin Release：包含开源插件 ZIP（文件名后缀使用本次 Tag）、`plugins-manifest.json`、三平台 SFX 二进制、`binary-manifest.json` 与 `SHA256SUMS`。',
+            '- SmartAdmin Release：包含开源插件 ZIP（文件名后缀使用本次 Tag）、`plugins-manifest.json`、Linux x64/a64 与 macOS a64 SFX 二进制、`binary-manifest.json` 与 `SHA256SUMS`。',
             '- 社区二次开发优先使用源码仓和 Composer 依赖；二进制资产用于快速体验或私有化部署验证。',
         ]
     if profile.package:

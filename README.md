@@ -17,7 +17,7 @@ SmartAdmin 公开生态由主项目和两个 Composer 基础包组成，普通�
 |------|-----------------|----------|
 | [`SmartAdmin`](https://github.com/zoujingli/SmartAdmin) | `zoujingli/smartadmin` | 开源主项目和正常使用入口，包含可运行后台框架、Web 通用壳、公开插件、文档和测试 |
 | [`SmartAdminLibrary`](https://github.com/zoujingli/SmartAdminLibrary) | `zoujingli/smart-admin-library` | 开源基础库 Composer 包，提供 Core CRUD、统一响应、权限、数据范围、租户、日志、发布升级和源码期插件 ZIP 管理能力 |
-| [`SmartAdminBuilder`](https://github.com/zoujingli/SmartAdminBuilder) | `zoujingli/smart-admin-builder` | 开源构建器 Composer 包，提供 Phar/SFX 打包、配置 AST 改写、源码加固、前端资源归档和二进制产物生成能力 |
+| [`SmartAdminBuilder`](https://github.com/zoujingli/SmartAdminBuilder) | `zoujingli/smart-admin-builder` | 开源构建器 Composer 包，提供 Phar 打包、配置 AST 改写、源码加固和前端资源归档能力 |
 
 推荐通过 Composer 创建正式发布版项目：
 
@@ -25,7 +25,7 @@ SmartAdmin 公开生态由主项目和两个 Composer 基础包组成，普通�
 composer create-project zoujingli/smartadmin SmartAdmin
 ```
 
-需要扩展插件时，可在 SmartAdmin 源码环境通过 `xadmin:plugin:install <zip>` 安装或用 `--force` 更新 ZIP 插件，再重新执行 Composer 更新和前端构建。私有/商用插件不发布 Composer 远程包，只通过 ZIP 分发，ZIP 内的 `composer.json` 仅用于本地 path autoload。
+需要扩展插件时，可在 SmartAdmin 源码环境通过 `smart:plugin:install <zip>` 安装或用 `--force` 更新 ZIP 插件，再重新执行 Composer 更新和前端构建。私有/商用插件不发布 Composer 远程包，只通过 ZIP 分发，ZIP 内的 `composer.json` 仅用于本地 path autoload。
 
 ## 快捷入口
 
@@ -46,7 +46,7 @@ composer create-project zoujingli/smartadmin SmartAdmin
 ## 特性亮点
 
 - **高性能协程架构** — 基于 Swoole 协程引擎，单进程可处理数万并发连接
-- **插件化分层设计** — SmartAdminLibrary 作为基础库、System 作为基础插件、SmartAdminBuilder 作为独立构建包，业务能力通过 `plugin/<Business>` 接入，Web 仅提供通用壳与共享运行库
+- **插件化分层设计** — SmartAdminLibrary 作为基础库、Platform 负责平台管理、System 负责客户系统管理、SmartAdminBuilder 作为独立构建包，业务能力通过 `plugin/<Business>` 接入，Web 仅提供通用壳与共享运行库
 - **完整权限体系** — 注解声明 + 菜单编码 + 节点注册表，三位一体的 RBAC 权限控制
 - **多租户就绪** — 行级数据隔离，平台/租户空间自动切换
 - **前后端一体打包** — `composer build` 复用已生成 `web/dist` 生成跨平台二进制，部署只需一个文件 + 一份 `.env`
@@ -73,20 +73,16 @@ composer create-project zoujingli/smartadmin SmartAdmin
 
 ```text
 .
-├── bin/                          # 应用入口、统一开发脚本与 Swoole 运行时
+├── bin/                          # 应用入口与统一开发脚本
 │   ├── hyperf.php                # Hyperf 应用入口
-│   ├── smart                     # 统一脚本：启动、热重载、Composer、SQLite 准备与 runtime 透传
-│   ├── swoole-linux-x64          # Linux x86_64 Swoole CLI 运行时
-│   ├── swoole-linux-a64          # Linux ARM64 Swoole CLI 运行时
-│   └── swoole-macos-a64          # macOS ARM64 Swoole CLI 运行时
+│   └── smart                     # 统一脚本：启动、热重载、Composer、SQLite 准备与 runtime 透传
 ├── config/                       # Hyperf 配置
 │   ├── autoload/                 # 自动加载配置（server、db、cache、jwt、release 等）
 │   ├── routes.php                # 路由注册
 │   └── container.php             # 容器初始化
 ├── plugin/                       # 公开源码插件与用户本地安装插件
-│   ├── System/                   # 系统管理核心层：Controller/Service/Mapper/Model/Command/Support 与 stc 资源
-│   ├── WechatClient/             # 微信公众号/支付客户端插件
-│   └── WechatService/            # 微信开放平台插件
+│   ├── Platform/                 # 平台管理
+│   └── System/                   # 客户系统管理
 ├── web/                          # 前端工程（Vue 3 Monorepo）
 │   ├── apps/web-antd/            # 通用前端壳、公共页面、插件扫描和共享运行库
 │   ├── packages/                 # 公共包（组件、工具、类型等）
@@ -181,7 +177,7 @@ pnpm dev:antd
 | **认证鉴权** | 登录 / 登出 / Token 刷新 / 用户信息获取 |
 | **用户管理** | CRUD / 状态 / 密码重置 / 分配角色 / 分配部门 / 分配岗位 |
 | **角色管理** | CRUD / 状态 / 权限节点分配 / 查看关联用户 |
-| **菜单管理** | 树形 CRUD / 排序 / 用户菜单 / 权限按钮 |
+| **菜单与权限导航** | `plugin.json` 清单驱动菜单树 / 角色授权树 / 页面按钮 |
 | **部门管理** | 树形 CRUD / 排序 / 部门成员 |
 | **岗位管理** | CRUD / 状态 / 排序 |
 | **租户管理** | 租户资料 / 状态 / 有效期 / 租户管理员开通 |
@@ -204,7 +200,7 @@ pnpm dev:antd
 │         └──────┬─────────────┘                   │
 │                ▼                                 │
 │  ┌──────────────────────┐                        │
-│  │ system_node 权限节点  │ ← xadmin:node:sync
+│  │ system_node 权限节点  │ ← smart:node:sync
 │  └──────────┬───────────┘                        │
 │             ▼                                    │
 │  ┌──────────────────────┐                        │
@@ -228,17 +224,16 @@ pnpm dev:antd
 - 统一 `tenant_id` 字段自动注入与过滤
 - 平台空间与租户空间自动切换
 - 合入 System 的租户管理接口（`/system/tenant/*`）
-- 租户菜单基线通过注册表聚合
+- 各身份域菜单基线通过 `plugin.json` 注册表聚合
 
 ### 前端功能
 
 基于 Vben Admin Pro 深度定制，已实现以下页面：
 
-- 用户管理（列表、新增、编辑、查看、角色/部门/岗位分配）
+- 平台用户管理（列表、新增、编辑、查看、平台角色分配）
 - 角色管理（列表、权限树分配）
-- 菜单管理（树形列表、新增、编辑）
-- 部门管理（树形列表、成员管理）
-- 岗位管理（列表、CRUD）
+- 菜单导航（清单生成、权限过滤）
+- 客户组织管理（客户系统内部门、岗位与成员关系）
 - 日志管理（查询、详情、监控）
 - 系统总览（运行信息、能力矩阵）
 
@@ -295,12 +290,12 @@ HTTP status 固定返回 `200`，body.code 约定：`200` 成功、`401` Token �
 
 - 12 个控制器覆盖认证、用户、角色、菜单、部门、岗位、租户、文件、日志、公告、数据、设置
 - 完整的 Service / Mapper / Model 三层实现
-- `plugin.json` 菜单基线 + 权限节点同步机制
+- `plugin.json` 菜单与权限清单 + 鉴权节点注册机制
 - 数据权限范围与租户范围自动注入
 
 ### SmartAdminBuilder — 构建工具
 
-独立 Composer 包 `zoujingli/smart-admin-builder` 提供 Phar 打包与 SFX 二进制生成：
+独立 Composer 包 `zoujingli/smart-admin-builder` 提供 Phar、SFX 合并和发布审计能力。Builder 将 Phar 与 micro.sfx 合并为 Linux 双架构和 macOS ARM64 二进制：
 
 - 智能文件过滤（排除测试、文档等非运行时文件）
 - AST 级代码改写（适配 Phar 流路径）
@@ -314,7 +309,7 @@ HTTP status 固定返回 `200`，body.code 约定：`200` 成功、`401` Token �
 SmartAdmin 支持将整个应用打包为独立可执行文件：
 
 ```bash
-# 一键打包（复用并校验已有 web/dist，同步菜单与权限节点，并预编译 Hyperf 容器缓存）
+# 一键打包（复用并校验已有 web/dist，注册鉴权节点并预编译 Hyperf 容器缓存）
 export COMPOSER_ALLOW_SUPERUSER=1
 composer web:build
 composer build
@@ -324,9 +319,9 @@ composer build
 
 ```text
 build/
-├── system-linux-x64    # Linux x86_64    (~147 MiB)
-├── system-linux-a64    # Linux ARM64     (~131 MiB)
-└── system-macos-a64    # macOS ARM64     (~122 MiB)
+├── smart-linux-x64    # Linux x86_64    (~71 MiB)
+├── smart-linux-a64    # Linux ARM64     (~71 MiB)
+├── smart-macos-a64    # macOS ARM64    (~72 MiB)
 ```
 
 ### 构建流程
@@ -338,25 +333,25 @@ build/
 runtime/container/*.cache + build.manifest.json
                 │
                 ▼
-         system.bin (Phar + 预编译缓存)
+         临时 Phar（预编译缓存打入包内，拼接后删除）
                 │
                 ▼
       SFX 合并 Swoole 运行时
                 │
                 ▼
-  system-linux-x64 / system-linux-a64 / system-macos-a64
+  smart-linux-x64 / smart-linux-a64 / smart-macos-a64
 ```
 
 | 步骤 | 说明 |
 |------|------|
 | 前端产物 | `composer build` 只复用并校验已有 `web/dist/index.html`；打包前需先执行 `composer web:build` 或由 CI 提供等价产物 |
-| 基线同步 | 执行 `xadmin:menu:sync` 与 `xadmin:node:sync` |
+| 节点注册 | 执行 `smart:node:sync` 注册 `plugin.json` 与 `#[Auth]` 鉴权节点 |
 | 清理环境 | 清理 `build/` 产物、临时 Phar 与 `runtime/container` 预编译缓存 |
 | 安装生产依赖 | `composer install --no-dev`，仅运行时依赖 |
-| 发布安装包 | 执行 `xadmin:release:backup --install`，生成 `storage/extra/release` 数据库安装包并打入 Phar |
+| 发布安装包 | 执行 `smart:release:backup --install`，生成 `storage/extra/release` 数据库安装包并打入 Phar |
 | 预编译缓存 | 预生成 `scan.cache`、`classes.cache`、`aspects.cache` 与构建清单，降低二进制首次启动扫描成本 |
 | Phar 打包 | 源码 + 依赖 + 前端资源打入归档，自动过滤测试/文档 |
-| SFX 合并 | Phar 与 Swoole 运行时拼接为可执行二进制 |
+| SFX 合并 | Builder 的 `smart:build:release` 将 Phar 与 micro.sfx 拼接为可执行二进制 |
 | 恢复开发环境 | 重新安装完整依赖 |
 
 ### 发布指令合集
@@ -368,22 +363,22 @@ runtime/container/*.cache + build.manifest.json
 | `composer release:restore:dry-run` | 基于安装包预览 `restore --install` SQL 与必要数据恢复计划 |
 | `composer release:snapshot` | 连续执行安装包生成与 `restore --install --dry-run` |
 | `composer build:web` | 仅构建前端产物 |
-| `composer build:sync` | 同步菜单、权限、模型和结构索引 |
+| `composer build:sync` | 注册鉴权节点、同步模型和结构索引 |
 | `composer build:clean` | 清理发布产物和容器预编译缓存 |
 | `composer build:install-prod` | 安装生产依赖 |
 | `composer build:snapshot` | 生成 `storage/extra/release` 发布安装包 |
 | `composer build:precompile` | 预编译 Hyperf 容器缓存并生成构建指纹 |
-| `composer build:phar` | 构建 Phar 并合并 Swoole 运行时 |
+| `composer build:phar` | 只构建 `system.bin` Phar |
 | `composer build:audit` | 审计 SFX/Phar 产物、预编译缓存和前端资源包 |
 | `composer build:cleanup` | 清理临时 Phar 文件 |
 | `composer build:restore-dev` | 恢复开发依赖环境 |
-| `composer build` | 调用 `.php-sfx-packer.php build` 执行完整发布打包，复用并校验已有 `web/dist` |
+| `composer build` | 调用 Builder 的 `smart:build:release` 执行完整发布打包，复用并校验已有 `web/dist` |
 
-> `.php-sfx-packer.php` 是标准打包编排器，支持 `build`、`precompile`、`audit`、`pack` 四种模式；单独合并 SFX 时使用 `@php .php-sfx-packer.php pack system.bin build/system`。
+> `composer build` 调用 Builder 的 `smart:build:release`。分阶段入口是 `composer build:precompile` 和 `composer build:audit`。SFX 拼接和审计由 Builder 的 `smart:build:release` 完成，产物是 `build/smart-linux-x64`、`build/smart-linux-a64` 和 `build/smart-macos-a64`。
 
 ### Swoole 基库
 
-项目内置 `bin/swoole-linux-x64`、`bin/swoole-linux-a64`、`bin/swoole-macos-a64` 为精简 PHP 8.4 + Swoole 6.2 SFX 运行时，构建审计会校验必要扩展与禁用扩展。若需要自定义扩展或重新构建基库，可参考 [zoujingli/phpsfx](https://github.com/zoujingli/phpsfx)；本仓库不内置 phpsfx 构建工具。
+Builder 包内 `stc/bin/micro-php8.4-linux.x64.mysql.sfx`、`micro-php8.4-linux.a64.mysql.sfx` 和 `micro-php8.4-macos.a64.mysql.sfx` 是 PHP 8.4.27 + Swoole 6.2.5 的 MySQL 发布基库。Builder 的 `smart:build:release` 将其与应用 Phar 合并。源码开发和测试使用外部 PHP/Swoole。若需要自定义扩展或重新构建基库，可参考 [zoujingli/phpsfx](https://github.com/zoujingli/phpsfx)。
 
 ### 最小化部署
 
@@ -391,23 +386,23 @@ runtime/container/*.cache + build.manifest.json
 
 ```text
 /opt/smartadmin/
-├── system-linux-x64    # 可执行文件
+├── smart-linux-x64    # 可执行文件
 └── .env                # 环境配置
 ```
 
 ```bash
-chmod +x system-linux-x64
-./system-linux-x64 --self xadmin:release:install
-./system-linux-x64 --self start
+chmod +x smart-linux-x64
+./smart-linux-x64 smart:release:install
+./smart-linux-x64 start
 ```
 
-> Swoole CLI 的 SFX 包装层需要通过 `--self` 进入追加的应用 Phar；二进制模式下执行应用命令统一使用 `./system-xxx --self <command>`。
+> micro.sfx 生成的二进制直接进入应用 Phar；二进制模式下执行应用命令统一使用 `./smart-linux-x64 <command>` 或对应架构的二进制。
 
 启动后自动创建：
 
 ```text
 /opt/smartadmin/
-├── system-linux-x64
+├── smart-linux-x64
 ├── .env
 ├── public/             # Swoole 静态文件根目录（自动创建）
 └── runtime/            # 日志、缓存、PID（自动创建）
@@ -446,13 +441,13 @@ Phar 内部携带 `storage/extra/web-dist.zip` 和 `storage/extra/release/*`，�
 
 ```bash
 # 预览
-./system-linux-x64 --self xadmin:website:publish --dry-run
+./smart-linux-x64 smart:website:publish --dry-run
 
 # 发布（自动跳过 _app.config.js，保留动态配置）
-./system-linux-x64 --self xadmin:website:publish
+./smart-linux-x64 smart:website:publish
 
 # 回退
-./system-linux-x64 --self xadmin:website:publish --clean
+./smart-linux-x64 smart:website:publish --clean
 ```
 
 ### 路径系统
@@ -474,19 +469,19 @@ Phar 内部携带 `storage/extra/web-dist.zip` 和 `storage/extra/release/*`，�
 4. 在插件 `plugin.json` 声明应用、菜单、按钮权限、模块摘要和相对 `view`
 5. 将前端页面、API service、`routes.ts` 或 `auth-entry.ts` 放入插件自己的 `plugin.view_root`
 6. `Provider` 仅注册注解扫描、依赖、监听器和运行期命令等装配能力
-7. 在源码/CI 环境执行迁移，并按需执行 `xadmin:menu:sync`、`xadmin:node:sync`；插件分发可使用 SmartAdminLibrary 提供的 `xadmin:plugin:*` 源码命令
+7. 在源码/CI 环境执行迁移，并按需执行 `smart:node:sync`；插件分发可使用 SmartAdminLibrary 提供的 `smart:plugin:*` 源码命令
 8. 若发布二进制，先生成 `web/dist`，再执行 `composer build`
 
 ### 源码插件管理命令
 
-`xadmin:plugin:*` 命令由 SmartAdminLibrary 提供，仅源码/CI 模式出现；发布 Phar/SFX 二进制不会注册这些命令。普通插件包文件名固定为 `plugin-插件code-插件版本.zip`（如 `plugin-demo-1.0.0.zip`），ZIP 顶层包含 `composer.json`、`plugin.json`、`src/`、`stc/` 等；备份包默认包含插件代码和 `_xadmin/plugin-backup.json`，只有指定 `--with-data` 或执行 remove 自动备份时才额外包含数据库结构与数据快照。插件自有表通过 `plugin.tables`、`plugin.table_prefixes` 或 `plugin.code` 下划线前缀识别。
+`smart:plugin:*` 命令由 SmartAdminLibrary 提供，仅源码/CI 模式出现；发布 Phar/SFX 二进制不会注册这些命令。普通插件包文件名固定为 `plugin-插件code-插件版本.zip`（如 `plugin-demo-1.0.0.zip`），ZIP 顶层包含 `composer.json`、`plugin.json`、`src/`、`stc/` 等；备份包默认包含插件代码和 `_smart/plugin-backup.json`，只有指定 `--with-data` 或执行 remove 自动备份时才额外包含数据库结构与数据快照。插件自有表通过 `plugin.tables`、`plugin.table_prefixes` 或 `plugin.code` 下划线前缀识别。
 
 ```bash
-./bin/smart.php xadmin:plugin:package <PluginCode> -o runtime/plugin/packages -p <zip密码>
-./bin/smart.php xadmin:plugin:install runtime/plugin/packages/plugin-<plugin-code>-1.0.0.zip -p <zip密码>
-./bin/smart.php xadmin:plugin:backup <PluginCode> --with-data -p <zip密码>
-./bin/smart.php xadmin:plugin:remove <PluginCode> -p <备份zip密码>
-./bin/smart.php xadmin:plugin:restore <plugin-code>-1.0.0-backup-20260522-123000 -p <zip密码> --force
+./bin/smart.php smart:plugin:package <PluginCode> -o runtime/plugin/packages -p <zip密码>
+./bin/smart.php smart:plugin:install runtime/plugin/packages/plugin-<plugin-code>-1.0.0.zip -p <zip密码>
+./bin/smart.php smart:plugin:backup <PluginCode> --with-data -p <zip密码>
+./bin/smart.php smart:plugin:remove <PluginCode> -p <备份zip密码>
+./bin/smart.php smart:plugin:restore <plugin-code>-1.0.0-backup-20260522-123000 -p <zip密码> --force
 ```
 
 备份默认写入 `runtime/plugin/backups`，文件名为 `插件code-版本号-backup-YYYYMMDD-HHMMSS.zip`；恢复仅传文件名时从该目录读取，且 `.zip` 可省略，传绝对路径或带目录的相对路径时按指定路径读取。带数据备份恢复时默认恢复数据，可用 `--no-data` 只恢复代码。安装/恢复会维护根 `composer.json` 的 path repository 与 require，并执行 Composer 更新；若插件包含 `plugin.view_root`，仍需执行 `composer web:build` 重新生成前端产物。`SmartAdminLibrary` 属于基础库、`System` 属于基础插件，`SmartAdminBuilder` 属于基础构建包，不允许通过插件管理命令移除或覆盖。
@@ -509,31 +504,30 @@ Phar 内部携带 `storage/extra/web-dist.zip` 和 `storage/extra/release/*`，�
 # 全量重建基线
 ./bin/smart.php migrate:fresh
 
-# 菜单与权限节点同步
-./bin/smart.php xadmin:menu:sync --details
-./bin/smart.php xadmin:node:sync --details
+# 注册鉴权节点（菜单清单由 plugin.json 提供）
+./bin/smart.php smart:node:sync --details
 
 # 生成发布运行备份（结构 + 必要数据）
-./bin/smart.php xadmin:release:backup
+./bin/smart.php smart:release:backup
 
 # 生成待打包安装包（结构 + 必要数据，composer build 默认执行）
-./bin/smart.php xadmin:release:backup --install
+./bin/smart.php smart:release:backup --install
 
 # 发布包首次安装（正式二进制使用）
-./system-linux-x64 --self xadmin:release:install --dry-run
-./system-linux-x64 --self xadmin:release:install
+./smart-linux-x64 smart:release:install --dry-run
+./smart-linux-x64 smart:release:install
 
 # 发布升级预览 / 执行（正式二进制使用）
-./system-linux-x64 --self xadmin:release:restore --install --dry-run --json
-./system-linux-x64 --self xadmin:release:restore --install
+./smart-linux-x64 smart:release:restore --install --dry-run --json
+./smart-linux-x64 smart:release:restore --install
 
 # 运行全量备份与恢复
-./system-linux-x64 --self xadmin:release:backup --with-data
-./system-linux-x64 --self xadmin:release:restore --with-data --dry-run --json
-./system-linux-x64 --self xadmin:release:restore --with-data
+./smart-linux-x64 smart:release:backup --with-data
+./smart-linux-x64 smart:release:restore --with-data --dry-run --json
+./smart-linux-x64 smart:release:restore --with-data
 
 # 模型生成
-./bin/smart.php xadmin:build:model
+./bin/smart.php smart:build:model
 
 # 代码格式化 + 静态分析
 composer sync

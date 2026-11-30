@@ -9,6 +9,17 @@ import { generateMenus } from '../generate-menus';
 // Nested route setup to test child inclusion and hideChildrenInMenu functionality
 
 describe('generateMenus', () => {
+  it('omits directories whose only remaining pages are hidden', () => {
+    const routes = [{
+      path: '/business', name: 'business', meta: { typeCode: 'D', title: '业务目录' },
+      children: [{
+        path: '/business/parameter', name: 'parameter', meta: { typeCode: 'D', title: '参数目录' },
+        children: [{ path: '/business/hidden', name: 'hidden', meta: { hideInMenu: true, title: '隐藏入口' } }],
+      }],
+    }] as RouteRecordRaw[];
+    expect(generateMenus(routes, { getRoutes: () => [] } as any)).toEqual([]);
+  });
+
   // 模拟路由数据
   const mockRoutes = [
     {
@@ -176,14 +187,14 @@ describe('generateMenus', () => {
   it('keeps directory menu keys and stores redirect targets for click navigation', async () => {
     const mockRoutesWithDirectory = [
       {
-        name: 'system_project_base',
-        path: '/system/project/base',
-        redirect: '/system/project/account',
+        name: 'system_example_base',
+        path: '/system/example/base',
+        redirect: '/system/example/account',
         meta: { icon: 'folder-icon', title: '基础资料' },
         children: [
           {
-            path: '/system/project/account',
-            name: 'system_project_account',
+            path: '/system/example/account',
+            name: 'system_example_account',
             meta: { icon: 'account-icon', title: '项目账号' },
           },
         ],
@@ -192,8 +203,8 @@ describe('generateMenus', () => {
 
     const menus = generateMenus(mockRoutesWithDirectory, {
       getRoutes: () => [
-        { name: 'system_project_base', path: '/system/project/base' },
-        { name: 'system_project_account', path: '/system/project/account' },
+        { name: 'system_example_base', path: '/system/example/base' },
+        { name: 'system_example_account', path: '/system/example/account' },
       ],
     } as any);
 
@@ -207,8 +218,8 @@ describe('generateMenus', () => {
         order: undefined,
         parent: undefined,
         parents: undefined,
-        path: '/system/project/base',
-        redirectPath: '/system/project/account',
+        path: '/system/example/base',
+        redirectPath: '/system/example/account',
         show: true,
         children: [
           {
@@ -218,9 +229,9 @@ describe('generateMenus', () => {
             icon: 'account-icon',
             name: '项目账号',
             order: undefined,
-            parent: '/system/project/base',
-            parents: ['/system/project/base'],
-            path: '/system/project/account',
+            parent: '/system/example/base',
+            parents: ['/system/example/base'],
+            path: '/system/example/account',
             show: true,
             children: [],
           },

@@ -98,6 +98,11 @@ function getToneStyle(tone: Props['tone']) {
 function normalizeIcon(icon: string) {
   let normalized = icon;
 
+  const classMatch = icon.match(/^icon-\[([a-z0-9]+)--([a-z0-9-]+)\]$/);
+  if (classMatch) {
+    normalized = `${classMatch[1]}:${classMatch[2]}`;
+  }
+
   if (icon.startsWith('i-')) {
     const raw = icon.slice(2);
     const splitIndex = raw.indexOf('-');

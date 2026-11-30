@@ -1,17 +1,25 @@
-# 系统管理基础插件
+# System
 
-提供用户、角色、菜单、部门、岗位、字典、日志、文件、公告、系统参数与租户管理等后台基础能力。
+System 是客户系统管理，负责一个客户内的用户、组织、角色、数据范围、权限和系统配置。身份域是 `system`，`tenant_id` 必须为正数。
 
-## 目录规范
+## 目录
 
-- `src/`：插件运行期 PHP 代码，包含 `Controller`、`Service`、`Mapper`、`Model`、`Support` 等目录。
-- `stc/view/`：插件前端页面与组件资源，由 `plugin.view_root` 显式启用。
-- `stc/languages/`：插件语言包，由 `plugin.language_root` 显式启用。
-- `stc/migrations/`：插件开发期数据库迁移文件，由 `plugin.migration_root` 显式启用。
-- `composer.json`：插件包元数据、autoload 与 Hyperf Provider 配置。
-- `plugin.json`：应用、菜单、view、按钮权限和模块元数据清单。
+- `src/`：Controller 调度，Service 处理业务和数据，Model 映射表。Mapper 只由 Service 调用。
+- `stc/`：页面、语言包、迁移和种子，由 `plugin.json` 声明。
+- `doc/`：组件手册。
+- `context.md`：给 AI 读的领域语言。
+- `composer.json`：`extra.smart.role=system`，`identity=system`。
 
-## 约束
+## 权限清单维护
 
-运行期类命名空间保持不变，仅通过 composer autoload 将命名空间根目录指向 `src/`。
-页面、语言包和迁移目录均由 `plugin.json` 的资源根字段声明；未配置的资源不会被运行时或构建流程自动扫描。
+角色授权节点来自 System、Project、Smart、Agent 等 `identity=system` 插件的 `plugin.json`。历史角色关系需要清理时，只在源码环境先执行 dry-run：
+
+```bash
+./bin/smart.php smart:system:role:clean-orphan-nodes --json
+```
+
+确认报告后再显式追加 `--apply`。命令只删除 `system_role_node` 中的孤立关系，不删除 `platform_node` 注册记录。
+
+## 不能做什么
+
+System 不读取平台共享数据，也不拥有 Project、Smart、Agent 的业务流程。平台用户、客户和平台 RBAC 属于 Platform。

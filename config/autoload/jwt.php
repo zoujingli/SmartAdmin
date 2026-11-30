@@ -8,7 +8,13 @@ declare(strict_types=1);
  * @license https://github.com/zoujingli/SmartAdmin/blob/master/LICENSE
  * @document https://zoujingli.github.io/SmartAdmin
  */
-use System\Model\SystemUser;
+use Platform\Model\PlatformUser;
+
+use function Hyperf\Support\env;
+
+// 默认值只用于本地开发和未注入部署配置的启动兜底；正式环境仍应通过 JWT_SECRET 覆盖为独立随机密钥。
+$defaultJwtSecret = 'U21hcnRBZG1pbjo6bG9jYWw6Omp3dDo6ZGVmYXVsdDo6MjAyNjExMDc6OjMyYnl0ZXM=';
+$jwtSecret = trim((string)env('JWT_SECRET', '')) ?: $defaultJwtSecret;
 
 /*
  * JWT 配置文件
@@ -18,8 +24,8 @@ use System\Model\SystemUser;
 return [
     // ==================== 默认配置 ====================
     'alg' => 'HS256',                    // JWT 签名算法，支持 HS256/HS384/HS512/RS256/RS384/RS512/ES256/ES384/ES512
-    'secret' => 'zoKNKURDQKDrYraFYS2xwS1QqRf933ppRow3VVdHUoEk5kWxmobQRDuDd4aBzYQbiyBGCz0uiF08s3AAN5hIrA==', // JWT 签名密钥（64位Base64编码）
-    'ttl' => 86400,                      // Token 过期时间（秒），24小时
+    'secret' => $jwtSecret, // 非空 JWT_SECRET 优先；未配置时使用可被 Base64 解码的本地默认值。
+    'ttl' => (int)env('JWT_TTL', 86400),                      // Token 过期时间（秒），24小时
     'type' => 'mpop',                    // 登录类型：mpop=多点登录，sso=单点登录
     'blacklist_prefix' => 'jwt',         // 黑名单缓存前缀
     'blacklist_enabled' => true,         // 是否启用黑名单功能，用于强制登出
@@ -47,10 +53,10 @@ return [
     'asymmetric_algs' => ['RS256', 'RS384', 'RS512', 'ES256', 'ES384', 'ES512'], // 非对称算法列表
 
     // ==================== 场景配置 ====================
-    // 根配置只声明系统用户场景；插件登录模型和开放接口场景由插件 Provider 自注册。
+    // 根配置只声明平台用户场景；客户 System 登录模型和开放接口场景由插件 Provider 自注册。
     'scene' => [
-        // 系统用户模型 - 后台管理系统用户
-        SystemUser::class => [
+        // 平台用户模型 - 平台控制端用户
+        PlatformUser::class => [
             'type' => 'mpop',                   // 多点登录，允许同时多个设备登录
             // 其他配置继承全局配置：secret、ttl、alg、blacklist_enabled等
         ],

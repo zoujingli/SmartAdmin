@@ -53,3 +53,6 @@ web/**/.vite/
 /web/.changeset
 /plugin/*/docs/*
 !/plugin/*/docs/*.md
+/.playwright-cli
+/output
+/.env.local

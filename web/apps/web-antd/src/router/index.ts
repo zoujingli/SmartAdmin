@@ -1,8 +1,4 @@
-import {
-  createRouter,
-  createWebHashHistory,
-  createWebHistory,
-} from 'vue-router';
+import { createRouter, createWebHashHistory } from 'vue-router';
 
 import { resetStaticRoutes } from '@vben/utils';
 
@@ -13,10 +9,8 @@ import { routes } from './routes';
  *  @zh_CN 创建vue-router实例
  */
 const router = createRouter({
-  history:
-    import.meta.env.VITE_ROUTER_HISTORY === 'hash'
-      ? createWebHashHistory(import.meta.env.VITE_BASE)
-      : createWebHistory(import.meta.env.VITE_BASE),
+  // 客户入口由 pathname 固定，业务路由放在 hash 中，刷新与多客户标签页不会丢失客户编码。
+  history: createWebHashHistory(window.location.pathname + window.location.search),
   // 应该添加到路由的初始路由列表。
   routes,
   scrollBehavior: (to, _from, savedPosition) => {

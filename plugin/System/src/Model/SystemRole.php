@@ -17,155 +17,111 @@ use Hyperf\Database\Model\Relations\BelongsToMany;
 use Hyperf\Database\Model\SoftDeletes;
 use Library\Constants\DataScope;
 use Library\Constants\Status;
-use Library\Constants\System;
 use Library\CoreModel;
 use Library\Exception\ErrorResponseException;
+use Platform\Model\PlatformNode;
+use System\Support\SystemPermissionCatalog;
 
 /**
  * @property int $id 主键ID
- * @property int $tenant_id 租户ID
+ * @property int $tenant_id 所属业务客户 ID，关联 system_tenant.id，必须为正数
+ * @property string $code 角色编码
  * @property string $name 角色名称
  * @property int $scope 数据范围(1全部,2本部门,3部门及下级,4仅本人)
  * @property int $sort 排序权重
  * @property int $status 状态(1启用,0禁用)
- * @property string $remark 备注
- * @property int $created_by 创建者
- * @property int $updated_by 更新者
- * @property Carbon $created_at 创建时间
- * @property Carbon $updated_at 更新时间
- * @property string $deleted_at 删除时间
- * @property null|Collection|SystemUser[] $users
- * @property null|Collection|SystemNode[] $nodes
+ * @property string $remark 备注；NULL 表示未设置
+ * @property int $created_by 创建者用户 ID，0 表示初始化或系统任务；关联 system_user.id
+ * @property int $updated_by 最后更新者用户 ID，0 表示初始化或系统任务；关联 system_user.id
+ * @property Carbon $created_at 创建时间；NULL 表示未设置；应用时区
+ * @property Carbon $updated_at 更新时间；NULL 表示未设置；应用时区
+ * @property string $deleted_at 软删除时间；NULL 表示未设置；应用时区
  * @property string $scope_text
  * @property string $status_text
+ * @property null|Collection|SystemUser[] $users
+ * @property null|Collection|PlatformNode[] $nodes
  */
 final class SystemRole extends CoreModel
 {
     use SoftDeletes;
 
-    protected array $fillable = ['id', 'tenant_id', 'name', 'scope', 'sort', 'status', 'remark', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at'];
+    protected ?string $table = 'system_role';
 
-    protected array $logRules = [
-        'name' => '系统角色',
-        'title' => 'name',
-        'fields' => [
-            'name' => '角色名称',
-            'scope' => [
-                'name' => '数据范围',
-                'values' => [
-                    DataScope::ALL => '全部数据',
-                    DataScope::DEPT => '本部门',
-                    DataScope::CHILD => '本部门及以下',
-                    DataScope::SELF => '仅本人',
-                ],
-            ],
-            'sort' => '排序',
-            'status' => ['name' => '状态', 'values' => [Status::DISABLED => '禁用', Status::ENABLED => '启用']],
-            'remark' => '备注',
-        ],
-    ];
+    protected array $fillable = ['id', 'tenant_id', 'code', 'name', 'scope', 'sort', 'status', 'remark', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at'];
 
-    /**
-     * 角色与用户的多对多关系。
-     */
+    protected array $casts = ['id' => 'integer', 'tenant_id' => 'integer', 'scope' => 'integer', 'sort' => 'integer', 'status' => 'integer', 'created_by' => 'integer', 'updated_by' => 'integer', 'created_at' => 'datetime', 'updated_at' => 'datetime'];
+
+    /** @return BelongsToMany<SystemUser> */
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(SystemUser::class, 'system_user_role', 'role_id', 'user_id');
+        return $this->belongsToMany(SystemUser::class, 'system_user_role', 'role_id', 'user_id')
+            ->withPivot('tenant_id')
+            ->wherePivot('tenant_id', (int)$this->tenant_id);
     }
 
-    /**
-     * 角色与权限节点的多对多关系。
-     */
+    /** @return BelongsToMany<PlatformNode> */
     public function nodes(): BelongsToMany
     {
-        return $this->belongsToMany(SystemNode::class, 'system_role_node', 'role_id', 'node_id')
-            ->withTimestamps();
+        return $this->belongsToMany(PlatformNode::class, 'system_role_node', 'role_id', 'node_id')
+            ->withPivot('tenant_id')
+            ->wherePivot('tenant_id', (int)$this->tenant_id);
     }
 
-    /**
-     * 获取角色已分配的权限节点编码列表。
-     *
-     * @return array<int, string>
-     */
+    /** @return array<int, string> */
     public function getPermissionNodes(): array
     {
-        return $this->nodes()
-            ->get(['system_node.node'])
+        // 角色授权关系带有客户条件，批量预加载时关系实例无法安全绑定每个角色的 tenant_id；
+        // 这里始终按当前角色单独查询，避免预加载集合错误为空而在编辑表单中误清授权。
+        $nodes = $this->nodes()->where('platform_node.status', Status::ENABLED)->get();
+
+        $permissions = $nodes
+            ->filter(static fn (PlatformNode $node): bool => Status::isEnabled((int)$node->status))
             ->pluck('node')
+            ->map(static fn (mixed $node): string => (string)$node)
+            ->filter(static fn (string $node): bool => SystemPermissionCatalog::has($node))
+            ->values()
             ->toArray();
+
+        // 历史角色可能只保存了按钮节点，读取时补齐当前清单中的页面祖先，保证运行菜单和鉴权入口完整。
+        return SystemPermissionCatalog::withAncestors($permissions);
     }
 
-    /**
-     * 判断角色是否拥有指定权限节点。
-     */
-    public function hasPermissionNode(string $node): bool
-    {
-        return $this->nodes()->where('system_node.node', $node)->exists();
-    }
-
-    /**
-     * 按节点编码同步角色权限。
-     *
-     * @param array<int, string> $nodes
-     */
+    /** @param array<int, string> $nodes */
     public function assignPermissionNodes(array $nodes): void
     {
-        $nodes = array_values(array_unique(array_filter(array_map('strval', $nodes))));
-
+        $nodes = array_values(array_unique(array_filter(array_map(
+            static fn (mixed $node): string => trim((string)$node),
+            $nodes,
+        ))));
+        $nodes = SystemPermissionCatalog::withAncestors($nodes);
         if ($nodes === []) {
             $this->nodes()->sync([]);
             return;
         }
 
-        $allRows = SystemNode::query()
-            ->whereIn('node', $nodes)
-            ->get(['id', 'node', 'status'])
-            ->keyBy('node');
+        $valid = array_fill_keys(SystemPermissionCatalog::nodeCodes(), true);
+        $missing = array_values(array_filter($nodes, static fn (string $node): bool => !isset($valid[$node])));
+        if ($missing !== []) {
+            throw new ErrorResponseException('存在未注册或未关联菜单的业务权限节点：' . implode('、', $missing));
+        }
+        $rows = PlatformNode::query()->whereIn('node', $nodes)->where('status', Status::ENABLED)->get(['id', 'node'])->keyBy('node');
+        $missing = array_values(array_filter($nodes, static fn (string $node): bool => !$rows->has($node)));
+        if ($missing !== []) {
+            throw new \RuntimeException('存在未注册或已停用的业务权限节点：' . implode('、', $missing));
+        }
 
-        $missing = [];
-        $disabled = [];
-        $nodeIds = [];
-
+        $pivot = [];
         foreach ($nodes as $node) {
-            $row = $allRows->get($node);
-            if (!$row) {
-                $missing[] = $node;
-                continue;
-            }
-
-            if (!Status::isEnabled((int)($row->status ?? Status::DISABLED))) {
-                $disabled[] = $node;
-                continue;
-            }
-
-            $nodeIds[] = (int)$row->id;
+            $pivot[(int)$rows->get($node)->id] = ['tenant_id' => (int)$this->tenant_id];
         }
-
-        if ($missing !== [] || $disabled !== []) {
-            throw new ErrorResponseException('存在无效或已停用的权限节点', [
-                'missing_nodes' => array_values(array_unique($missing)),
-                'disabled_nodes' => array_values(array_unique($disabled)),
-            ]);
-        }
-
-        // Hyperf 的 BelongsToMany 不提供 Laravel 的 syncWithPivotValues()；使用 sync() 的 “节点 ID => pivot 字段”
-        // 结构完成全量同步，确保新增与已存在的角色-节点关联都写入角色所属租户，支持平台管理员维护租户角色。
-        $nodeIds = array_values(array_unique($nodeIds));
-        $pivotRecords = array_fill_keys($nodeIds, ['tenant_id' => (int)($this->tenant_id ?? System::getTenantId())]);
-        $this->nodes()->sync($pivotRecords);
+        $this->nodes()->sync($pivot);
     }
 
-    /**
-     * 数据范围文案访问器。
-     */
     public function getScopeTextAttribute(): string
     {
-        return DataScope::getText($this->scope);
+        return DataScope::getText((int)$this->scope);
     }
 
-    /**
-     * 状态文案访问器。
-     */
     public function getStatusTextAttribute(): string
     {
         return Status::getText((int)$this->status);

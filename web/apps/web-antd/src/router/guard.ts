@@ -1,6 +1,6 @@
 import type { RouteLocationNormalized, RouteLocationRaw, Router } from 'vue-router';
 
-import backendPluginHomes from 'virtual:xadmin-plugin-backend-homes';
+import backendPluginHomes from 'virtual:smart-plugin-backend-homes';
 
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
@@ -10,7 +10,6 @@ import {
   activateAuthEntry,
   coreAuthApiService,
   getAuthEntry,
-  getAuthEntryConfigs,
   getAuthEntryByRoutePath,
   getAuthEntryConfig,
   getAuthEntryByUserInfo,
@@ -23,15 +22,15 @@ import {
   isUserInfoForAuthEntry,
   routeBelongsToAuthEntry,
 } from '#/api';
-import { accessRoutes, coreRouteNames } from '#/router/routes';
+import { accessRoutes, coreRouteNames, routes as staticRoutes } from '#/router/routes';
 import { createAccountProfileRoute } from '#/router/routes/static-account';
 import { useAuthStore } from '#/store';
+import { reloadForChangedIdentity } from '#/utils/client-identity';
 
 import { generateAccess } from './access';
 import {
   isProjectFlowProgressDemoRoute,
   routeReentry,
-  shouldPreserveModuleGuideHistory,
   shouldRebuildAccessRoutes as shouldRebuildAccessRoutesForEntry,
 } from './guard-routes';
 
@@ -86,18 +85,6 @@ function setupAccessGuard(router: Router) {
     const normalized = normalizeGuardPath(path);
 
     return backendPluginHomes.some((entry) => pathMatchesPrefix(normalized, normalizeGuardPath(entry.routePrefix)));
-  }
-
-  function isSecondaryAuthEntryPath(path?: string): boolean {
-    const normalized = normalizeGuardPath(path);
-
-    // 独立插件入口由各插件 auth-entry.ts 声明；它们没有后台 plugin.json apps 菜单入口时，
-    // 首跳 fallback 也要允许触发一次动态路由重建，覆盖未来新增插件入口。
-    return getAuthEntryConfigs()
-      .filter((entry) => isSecondaryAuthEntry(entry.entry))
-      .some((entry) => entry.routePrefixes.some((prefix) => (
-        pathMatchesPrefix(normalized, normalizeGuardPath(prefix))
-      )));
   }
 
   function pathMatchesEntry(path: string, entry: string): boolean {
@@ -158,8 +145,7 @@ function setupAccessGuard(router: Router) {
     return treeHasPath(accessStore.accessMenus as any, path)
       || treeHasPath(accessStore.accessRoutes as any, path)
       || treeHasPath(accessRoutes as any, path)
-      || isBackendPluginPath(path)
-      || isSecondaryAuthEntryPath(path);
+      || treeHasPath(staticRoutes as any, path);
   }
 
   function shouldRebuildAccessRoutes(to: RouteLocationNormalized): boolean {
@@ -195,7 +181,7 @@ function setupAccessGuard(router: Router) {
       const accessCodes = await coreAuthApiService.getAccessCodes();
       accessStore.setAccessCodes(Array.isArray(accessCodes) ? accessCodes : []);
     } catch (error) {
-      console.warn('刷新权限码失败:', error);
+      console.warn('刷新权限码失败:');
       accessStore.setAccessCodes([]);
     }
   }
@@ -303,6 +289,8 @@ function setupAccessGuard(router: Router) {
       return true;
     }
 
+    const targetEntry = getLoginEntryByPath(to.path) || getAuthEntryByRoutePath(to.path) || getDefaultAuthEntry().entry;
+    if (reloadForChangedIdentity(to.fullPath, targetEntry)) return false;
     activateEntryForPath(to.path, userStore.userInfo);
 
     // 基本路由，这些路由不需要进入权限拦截
@@ -315,6 +303,12 @@ function setupAccessGuard(router: Router) {
           replace: true,
         };
       }
+      if (to.meta.requireAuth) {
+        if (!userStore.userInfo) await authStore.fetchUserInfo();
+        await refreshAccessCodesIfNeeded();
+        const permission = String(to.meta.requiredPermission || '');
+        if (permission && !accessStore.accessCodes.includes(permission)) return getAuthHomePath();
+      }
       const loginEntry = getLoginEntryByPath(to.path);
       const userEntry = getAuthEntryByUserInfo(userStore.userInfo);
       if (loginEntry && accessStore.accessToken && userEntry === loginEntry) {
@@ -324,7 +318,8 @@ function setupAccessGuard(router: Router) {
           userStore.userInfo?.homePath || getAuthHomePath(loginEntry),
         );
       }
-      return true;
+      // 固定恢复入口也需生成菜单与个人资料；空菜单客户仍能进入恢复页面。
+      if (!to.meta.requireAuth) return true;
     }
 
     // accessToken 检查
@@ -342,8 +337,7 @@ function setupAccessGuard(router: Router) {
             to.fullPath === preferences.app.defaultHomePath
               ? {}
               : { redirect: encodeURIComponent(to.fullPath) },
-          // 从模块入口页点击进入未登录业务时，保留 /entry 历史，允许浏览器返回重新选择入口。
-          replace: !shouldPreserveModuleGuideHistory(from),
+          replace: true,
         };
       }
       return to;
@@ -378,12 +372,12 @@ function setupAccessGuard(router: Router) {
         if (!accessRouteRebuildPaths.has(to.fullPath)) {
           accessRouteRebuildPaths.add(to.fullPath);
           // 当前跳转已经命中 fallback 时，立即在本轮守卫内重建动态路由；
-          // 只返回同一路径让下一轮再生成，部分菜单首跳会停留在空白 fallback，刷新后才正常。
+          // 随后使用原始 path/query/hash 重新进入，避免沿用 fallback 的匹配快照。
           resetDynamicRoutesForRebuild();
           shouldForceRebuildAccess = true;
         } else {
           accessRouteRebuildPaths.delete(to.fullPath);
-          return true;
+          return { path: getAuthHomePath(entry), replace: true };
         }
       }
       if (to.meta.menuVisibleWithForbidden === true && !accessRouteRebuildPaths.has(to.fullPath)) {
@@ -451,7 +445,7 @@ function setupAccessGuard(router: Router) {
       fallbackPath,
     );
 
-    return replaceByResolvedPath(redirectPath, !shouldPreserveModuleGuideHistory(from));
+    return replaceByResolvedPath(redirectPath, true);
   });
 }
 

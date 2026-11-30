@@ -6,7 +6,7 @@ import type {
   RouteMeta,
 } from '@vben-core/typings';
 
-import { filterTree, mapTree, sortTree } from '@vben-core/shared/utils';
+import { mapTree, sortTree } from '@vben-core/shared/utils';
 
 /**
  * 根据 routes 生成菜单列表
@@ -23,6 +23,7 @@ function generateMenus(
     router.getRoutes().map(({ name, path }) => [name, path]),
   );
 
+  const directories = new Set<string>();
   let menus = mapTree<ExRouteRecordRaw, MenuRecordRaw>(routes, (route) => {
     // 获取最终的路由路径
     const path = finalRoutesMap[route.name as string] ?? route.path ?? '';
@@ -89,6 +90,8 @@ function generateMenus(
       children: resultChildren,
     };
 
+    if ('typeCode' in meta && meta.typeCode === 'D' && !hideChildrenInMenu) directories.add(resultPath);
+
     if (redirectPath) {
       menuItem.redirectPath = redirectPath;
     }
@@ -99,8 +102,14 @@ function generateMenus(
   // 对菜单进行排序，避免order=0时被替换成999的问题
   menus = sortTree(menus, (a, b) => (a?.order ?? 999) - (b?.order ?? 999));
 
-  // 过滤掉隐藏的菜单项
-  return filterTree(menus, (menu) => !!menu.show);
+  // 隐藏入口仍保留路由，但不能让只有隐藏页面的目录出现在侧栏。
+  function visibleTree(items: MenuRecordRaw[]): MenuRecordRaw[] {
+    return items.filter((item) => item.show).map((item) => ({
+      ...item,
+      children: visibleTree(item.children || []),
+    })).filter((item) => !directories.has(item.path) || item.children.length > 0);
+  }
+  return visibleTree(menus);
 }
 
 export { generateMenus };

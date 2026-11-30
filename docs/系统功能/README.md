@@ -1,6 +1,6 @@
 # 系统功能
 
-本章按实现模块解释 SmartAdmin 的能力边界。后端主体在 `plugin/*`，Web 作为通用前端壳和共享运行库；插件页面由各插件通过 `plugin.json` 和 `plugin.view_root` 显式声明后自管理，并在前端构建时参与映射。当前插件机制不是运行时远程插件加载；源码/CI 可使用 SmartAdminLibrary 提供的 `xadmin:plugin:*` 做 ZIP 打包、安装、移除和备份恢复，备份默认只含代码，显式 `--with-data` 才包含插件自有表数据，发布二进制只运行已打包插件且不注册这些源码命令。
+本章按实现模块解释 SmartAdmin 的能力边界。后端主体在 `plugin/*`，Web 作为通用前端壳和共享运行库；插件页面由各插件通过 `plugin.json` 和 `plugin.view_root` 显式声明后自管理，并在前端构建时参与映射。当前插件机制不是运行时远程插件加载；源码/CI 可使用 SmartAdminLibrary 提供的 `smart:plugin:*` 做 ZIP 打包、安装、移除和备份恢复，备份默认只含代码，显式 `--with-data` 才包含插件自有表数据，发布二进制只运行已打包插件且不注册这些源码命令。
 
 ## 主线定位
 
@@ -20,7 +20,7 @@
 | 模块 | 职责 |
 |------|------|
 | `zoujingli/smart-admin-library` | 基类、注解、异常、日志、数据范围、租户上下文、release 安装包、站点中间件、源码插件管理命令 |
-| `plugin/System` | 认证、用户、角色、菜单、部门、岗位、租户、文件、日志、公告、系统数据 |
+| `plugin/Platform` | 认证、平台用户、平台角色、菜单、租户、文件、日志、公告、系统数据 |
 | `zoujingli/smart-admin-builder` | Phar 打包和配置 AST 改写 |
 | `web/apps/web-antd` | 通用管理端壳、布局、公共组件、共享依赖、插件扫描和运行时配置 |
 
@@ -28,22 +28,22 @@
 
 | 能力 | 作用 | 关键页面/接口 |
 |------|------|---------------|
-| 认证和个人资料 | 登录、刷新 Token、个人资料、密码、偏好 | `/system/auth/*` |
-| RBAC 权限 | 用户、角色、菜单、按钮、权限节点 | `/system/user`、`/system/role`、`/system/menu` |
-| 数据范围 | 控制用户可见和可操作的数据 | 角色 scope、Mapper 查询保护 |
-| 组织模型 | 部门树、岗位、用户归属 | `/system/dept`、`/system/post` |
-| 文件上传 | 上传配置、驱动、分片、下载、去重 | `/system/file` |
-| 日志审计 | 请求日志、操作日志、字段变更、关联回看 | `/system/logs/action`、`/system/logs/change` |
-| 公告通知 | 管理端公告、用户收件箱、已读归档 | `/system/notice` |
-| 多租户 | 租户资料、状态、租户上下文 | `/system/tenant` |
-| 发布构建 | release 安装包、运行备份、dry-run、Phar 打包 | `xadmin:release:*`、`xadmin:build:phar` |
+| 认证和个人资料 | 登录、刷新 Token、个人资料、密码、偏好 | `/platform/auth/*` |
+| RBAC 权限 | 用户、角色、菜单、按钮、权限节点 | `/platform/user`、`/platform/role`、`plugin.json` |
+| 数据范围 | 控制用户可见和可操作的数据 | 业务角色 scope、Mapper 查询保护 |
+| 客户组织模型 | 客户部门树、岗位、用户归属 | `/system/organization/*` |
+| 文件上传 | 上传配置、驱动、分片、下载、去重 | `/platform/file` |
+| 日志审计 | 请求日志、操作日志、字段变更、关联回看 | `/platform/logs/action`、`/platform/logs/change` |
+| 在线会话 | 查看平台账号活跃会话并撤销单条会话 | `/platform/session` |
+| 公告通知 | 管理端公告、用户收件箱、已读归档 | `/platform/notice` |
+| 多租户 | 租户资料、状态、租户上下文 | `/platform/tenant` |
+| 发布构建 | release 安装包、运行备份、dry-run、Phar 打包 | `smart:release:*`、`smart:build:phar` |
 
 ## 能力可见性
 
 | 能力类型 | 文档范围 | 分发边界 |
 |----------|----------|----------|
-| 开源基础能力 | 认证、用户、角色、菜单、部门、岗位、租户、文件、日志、公告、系统数据、发布构建 | 随公开 SmartAdmin 仓和 Composer 包交付 |
-| 会员授权插件能力 | Website、Smart、Project、Asset、Points、WechatService 等接口与页面说明 | 文档公开展示，源码和 ZIP 需会员授权或内部交付 |
+| 开源基础能力 | 认证、平台用户、平台角色、菜单、客户组织、租户、文件、日志、公告、系统数据、发布构建 | 随公开 SmartAdmin 仓和 Composer 包交付 |
 | 私有交付能力 | 客户定制插件、私有业务流程和专有集成 | 不进入公开仓主线文档，按项目文档维护 |
 
 ## 章节
@@ -71,7 +71,7 @@
 | 新增后台资源 | Core CRUD 分层、`plugin.json` 菜单/按钮清单、权限节点、日志注解 |
 | 新增附件字段 | 文件上传接口和文件记录 |
 | 新增审计要求 | `#[Logger]` 和 Model `$logRules` |
-| 新增组织隔离 | 部门数据范围和角色 scope |
+| 新增组织隔离 | 客户部门数据范围和业务角色 scope |
 | 新增租户业务 | `TenantContext` 和 `tenant_id` 模型范围 |
 | 新增发布种子数据 | release 安装包和 restore dry-run |
 

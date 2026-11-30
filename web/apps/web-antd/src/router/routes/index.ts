@@ -2,7 +2,7 @@ import type { RouteRecordRaw } from 'vue-router';
 
 import { mergeRouteModules, traverseTreeValues } from '@vben/utils';
 
-import pluginPublicRoutes from 'virtual:xadmin-plugin-routes';
+import pluginPublicRoutes from 'virtual:smart-plugin-routes';
 
 import { coreRoutes, fallbackNotFoundRoute } from './core';
 

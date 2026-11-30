@@ -154,6 +154,9 @@
       "@vue-flow/core": [
         "./node_modules/@vue-flow/core"
       ],
+      "@vue/test-utils": [
+        "../../node_modules/@vue/test-utils"
+      ],
       "vitest": [
         "../../node_modules/vitest"
       ],

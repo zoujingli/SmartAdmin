@@ -15,7 +15,6 @@ interface RouteReentrySource {
 type ProjectFlowProgressDemoRouteSource = Pick<RouteLocationNormalized, 'path' | 'query'>
   & Partial<Pick<RouteLocationNormalized, 'fullPath'>>;
 
-const MODULE_GUIDE_PATH = '/entry';
 const PROJECT_FLOW_PROGRESS_DEMO_PATHS = ['/project/flow-progress', '/project/gantt'];
 
 function normalizeClientPath(path?: string): string {
@@ -59,10 +58,6 @@ function isDemoPath(value: unknown): boolean {
     : source;
 
   return PROJECT_FLOW_PROGRESS_DEMO_PATHS.includes(normalizeClientPath(hashRoute));
-}
-
-function shouldPreserveModuleGuideHistory(from: Pick<RouteLocationNormalized, 'path'>): boolean {
-  return normalizeClientPath(from.path) === MODULE_GUIDE_PATH;
 }
 
 /**
@@ -119,6 +114,5 @@ function routeReentry(to: RouteReentrySource, options: { replace?: boolean } = {
 export {
   isProjectFlowProgressDemoRoute,
   routeReentry,
-  shouldPreserveModuleGuideHistory,
   shouldRebuildAccessRoutes,
 };

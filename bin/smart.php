@@ -171,26 +171,12 @@ final class SmartEntrypoint
 
     private function selectRunner(): string
     {
-        // 运行时选择顺序固定为显式环境变量优先，其次仓库内置二进制，最后才回退系统命令。
-        $osName = php_uname('s') ?: 'unknown';
-        $archName = $this->normalizeArch(php_uname('m') ?: 'unknown');
-
-        foreach (['SWOOLE_CLI_BIN', 'SWOOLE_CLI'] as $envName) {
+        // 源码开发使用外部 PHP/Swoole，生产 micro.sfx 由 Builder 的 smart:build:release 拼接。
+        foreach (['SWOOLE_CLI_BIN'] as $envName) {
             $value = getenv($envName);
             if (is_string($value) && $this->tryRunner($value)) {
                 return end($this->tried) ?: $value;
             }
-        }
-
-        $platformRunner = match ($osName . ':' . $archName) {
-            'Darwin:a64' => $this->baseDir . '/bin/swoole-macos-a64',
-            'Darwin:x64' => $this->baseDir . '/bin/swoole-macos-x64',
-            'Linux:a64' => $this->baseDir . '/bin/swoole-linux-a64',
-            'Linux:x64' => $this->baseDir . '/bin/swoole-linux-x64',
-            default => null,
-        };
-        if ($platformRunner !== null && $this->tryRunner($platformRunner)) {
-            return end($this->tried) ?: $platformRunner;
         }
 
         foreach (['swoole-cli', 'swoole', 'php'] as $candidate) {
@@ -200,9 +186,8 @@ final class SmartEntrypoint
         }
 
         fwrite(STDERR, 'No compatible Swoole CLI runtime found.' . PHP_EOL);
-        fwrite(STDERR, 'Detected platform: ' . $osName . '/' . $archName . PHP_EOL);
         fwrite(STDERR, 'Tried: ' . ($this->tried === [] ? 'none' : implode(', ', $this->tried)) . PHP_EOL);
-        fwrite(STDERR, 'Set SWOOLE_CLI_BIN=/path/to/php-with-swoole or add a matching bin/swoole-* runtime.' . PHP_EOL);
+        fwrite(STDERR, 'Set SWOOLE_CLI_BIN=/path/to/php-with-swoole or install a Swoole-enabled PHP CLI.' . PHP_EOL);
         exit(127);
     }
 
@@ -242,15 +227,6 @@ final class SmartEntrypoint
         $status = 0;
         exec(escapeshellarg($runner) . ' -r ' . escapeshellarg($code) . ' >/dev/null 2>&1', $output, $status);
         return $status === 0;
-    }
-
-    private function normalizeArch(string $arch): string
-    {
-        return match ($arch) {
-            'arm64', 'aarch64' => 'a64',
-            'x86_64', 'amd64' => 'x64',
-            default => $arch,
-        };
     }
 
     private function resolveExecutable(string $name): ?string

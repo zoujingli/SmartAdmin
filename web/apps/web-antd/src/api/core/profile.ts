@@ -15,7 +15,7 @@ export interface UpdateProfileBody {
 }
 
 export interface UpdatePreferencesBody {
-  ui_preferences: DeepPartial<Preferences>;
+  ui_preferences: DeepPartial<Preferences> & { timezone?: string };
 }
 
 export const profileApiService = {

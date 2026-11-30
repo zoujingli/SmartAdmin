@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { convertToHslCssVar } from '@vben-core/shared/color';
 
 import { defaultPreferences } from '../src/config';
 import { PreferenceManager } from '../src/preferences';
@@ -63,6 +64,36 @@ describe('preferences', () => {
     });
 
     expect(preferenceManager.getPreferences().theme.mode).toBe('light');
+  });
+
+  it('resolves built-in colors at runtime even when the saved color came from another mode', () => {
+    for (const builtinType of ['neutral', 'zinc', 'slate', 'gray'] as const) {
+      preferenceManager.updatePreferences({
+        theme: { builtinType, mode: 'dark', colorPrimary: 'hsl(0 0% 25%)' },
+      });
+      expect(document.documentElement.style.getPropertyValue('--primary')).toBe(convertToHslCssVar('#fafafa'));
+      preferenceManager.updatePreferences({ theme: { mode: 'light' } });
+      expect(document.documentElement.style.getPropertyValue('--primary')).toBe(convertToHslCssVar('#18181b'));
+    }
+    preferenceManager.updatePreferences({
+      theme: { builtinType: 'custom', mode: 'dark', colorPrimary: '#008800' },
+    });
+    expect(document.documentElement.style.getPropertyValue('--primary')).toBe(convertToHslCssVar('#008800'));
+  });
+
+  it('resolves automatic built-in colors using the current system preference', () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia');
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    for (const matches of [true, false]) {
+      matchMedia.mockReturnValue({ ...media, matches });
+      preferenceManager.updatePreferences({
+        theme: { builtinType: 'neutral', mode: 'auto', colorPrimary: '#404040' },
+      });
+      expect(document.documentElement.style.getPropertyValue('--primary')).toBe(
+        convertToHslCssVar(matches ? '#fafafa' : '#18181b'),
+      );
+    }
+    matchMedia.mockRestore();
   });
 
   it('updates color modes correctly', () => {

@@ -4,14 +4,37 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { __uploadClientTestHooks, resolveUploadAccept } from './upload-client';
+import { __uploadClientTestHooks, configureUploadEndpoints, listUploadAssets, resolveUploadAccept } from './upload-client';
 import type { UploadRuntimeConfig } from './types';
+
+vi.mock('@vben/stores', () => ({ useAccessStore: () => ({ accessToken: 'business-test-token' }) }));
+vi.mock('@vben/hooks', () => ({ useAppConfig: () => ({ apiURL: '/' }) }));
 
 describe('upload-client transport contract', () => {
   const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'upload-client.ts'), 'utf8');
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('sends the current customer with the selected identity file endpoint and clears it on reconfiguration', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ code: 200, data: { items: [], pageInfo: { total: 0 } } })));
+    vi.stubGlobal('fetch', fetcher);
+    const endpoints = { abort: '/file/upload/abort', complete: '/file/upload/complete', list: '/tenant-files', partSign: '/file/upload/part-sign', prepare: '/file/upload/prepare', relay: '/file/upload/relay', relayChunk: '/file/upload/relay-chunk', runtime: '/file/upload/runtime' };
+    let code = 'first-customer';
+    configureUploadEndpoints(endpoints, () => ({ 'X-Tenant-Code': code }));
+    await listUploadAssets({ page: 1 });
+    expect(fetcher).toHaveBeenLastCalledWith('/tenant-files?page=1', expect.objectContaining({
+      headers: expect.objectContaining({ 'X-Tenant-Code': 'first-customer', Authorization: 'Bearer business-test-token' }),
+    }));
+    code = 'second-customer';
+    await listUploadAssets();
+    expect(fetcher.mock.lastCall?.[1]?.headers).toMatchObject({ 'X-Tenant-Code': 'second-customer' });
+    configureUploadEndpoints({ ...endpoints, list: '/platform-files' });
+    await listUploadAssets();
+    expect(fetcher.mock.lastCall?.[0]).toBe('/platform-files?');
+    expect(fetcher.mock.lastCall?.[1]?.headers).not.toHaveProperty('X-Tenant-Code');
   });
 
   it('re-prepares relay fallback after aborting a failed direct session', () => {

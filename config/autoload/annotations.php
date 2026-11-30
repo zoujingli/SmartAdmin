@@ -13,8 +13,6 @@ return [
         'paths' => [
             syspath('app'),
         ],
-        // 初始化注解收集器
-        'collectors' => [],
         'ignore_annotations' => [
             'mixin', 'required',
         ],

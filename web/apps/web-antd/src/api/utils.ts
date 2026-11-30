@@ -65,7 +65,7 @@ export function getArrayData<T = any>(response: any): T[] {
  */
 export function handleApiError(error: any, customMessage?: string): void {
   if (LOG_CONFIG.ENABLE_ERROR_LOG) {
-    console.error('API Error:', error);
+    console.error('API Error:', sanitizeErrorForLog(error));
   }
 
   if (error?.[REQUEST_ERROR_HANDLED_FLAG] && !customMessage) {
@@ -153,24 +153,85 @@ export function formatDateParams(startDate?: string, endDate?: string) {
   return params;
 }
 
+const SENSITIVE_LOG_KEY = /(?:password|passwd|pwd|secret|token|credential|authorization|cookie|ciphertext|nonce|signature|private[_-]?key|api[_-]?key|access[_-]?key|workspace[_-]?connection|database|username|host)/iu;
+const MAX_LOG_DEPTH = 4;
+const MAX_LOG_ITEMS = 50;
+const MAX_LOG_STRING_LENGTH = 500;
+
+function redactLogText(value: string): string {
+  return value
+    .replace(/\b(?:Bearer|Basic)\s+[^\s,;]+/giu, (match) => `${match.split(/\s+/u)[0]} [已脱敏]`)
+    .replace(/((?:password|passwd|pwd|secret|token|credential|authorization|cookie|ciphertext|nonce|signature|private[_-]?key|api[_-]?key|access[_-]?key|workspace[_-]?connection|database|username|host)\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[^\s,;]+/giu, '$1[已脱敏]')
+    .slice(0, MAX_LOG_STRING_LENGTH);
+}
+
+/**
+ * 浏览器日志只保留有限深度的普通字段，敏感字段和超长内容统一脱敏或截断。
+ * 该函数不改变请求数据，仅用于控制台诊断，避免连接凭据进入日志对象。
+ */
+export function sanitizeLogValue(value: unknown, key = '', depth = 0, seen = new WeakSet<object>()): unknown {
+  if (SENSITIVE_LOG_KEY.test(key)) return '[已脱敏]';
+  if (value === null || value === undefined || typeof value === 'number' || typeof value === 'boolean') return value;
+  if (typeof value === 'string') return redactLogText(value);
+  if (typeof value === 'bigint') return `${value}n`;
+  if (typeof value !== 'object') return String(value);
+  if (depth >= MAX_LOG_DEPTH) return '[已截断]';
+  if (seen.has(value)) return '[循环引用]';
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    const output = value.slice(0, MAX_LOG_ITEMS).map((item) => sanitizeLogValue(item, '', depth + 1, seen));
+    seen.delete(value);
+    return output;
+  }
+
+  const output: Record<string, unknown> = {};
+  for (const [childKey, childValue] of Object.entries(value).slice(0, MAX_LOG_ITEMS)) {
+    output[childKey] = sanitizeLogValue(childValue, childKey, depth + 1, seen);
+  }
+  seen.delete(value);
+  return output;
+}
+
+/**
+ * 错误对象可能包含请求配置和原始响应，日志仅保留可定位错误的公共摘要。
+ */
+export function sanitizeErrorForLog(error: unknown): Record<string, unknown> {
+  if (!error || typeof error !== 'object') return { message: sanitizeLogValue(error) };
+  const source = error as Record<string, any>;
+  const response = source.response && typeof source.response === 'object' ? source.response : undefined;
+  const responseData = response?.data && typeof response.data === 'object' ? response.data : undefined;
+  return {
+    name: typeof source.name === 'string' ? source.name : undefined,
+    message: typeof source.message === 'string' ? redactLogText(source.message) : undefined,
+    code: typeof source.code === 'string' || typeof source.code === 'number' ? source.code : undefined,
+    status: typeof response?.status === 'number' ? response.status : undefined,
+    response: responseData ? {
+      code: responseData.code,
+      info: typeof responseData.info === 'string' ? redactLogText(responseData.info) : undefined,
+      path: typeof responseData.path === 'string' ? responseData.path : undefined,
+    } : undefined,
+  };
+}
+
 /**
  * 日志记录。
  */
 export function logApiRequest(url: string, params?: any) {
   if (LOG_CONFIG.ENABLE_REQUEST_LOG) {
-    console.log(`[API Request] ${url}`, params);
+    console.log(`[API Request] ${redactLogText(url)}`, sanitizeLogValue(params));
   }
 }
 
 export function logApiResponse(url: string, response: any) {
   if (LOG_CONFIG.ENABLE_RESPONSE_LOG) {
-    console.log(`[API Response] ${url}`, response);
+    console.log(`[API Response] ${redactLogText(url)}`, sanitizeLogValue(response));
   }
 }
 
 export function logApiError(url: string, error: any) {
   if (LOG_CONFIG.ENABLE_ERROR_LOG) {
-    console.error(`[API Error] ${url}`, error);
+    console.error(`[API Error] ${redactLogText(url)}`, sanitizeErrorForLog(error));
   }
 }
 

@@ -2,6 +2,7 @@ import type { UserInfo } from '@vben/types';
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
 
 import {
   clearCache,
@@ -10,6 +11,7 @@ import {
   resetPreferences,
   updatePreferences,
 } from '@vben/preferences';
+import { useTimezoneStore } from '@vben/stores';
 
 import {
   applyUiMetaPreferences,
@@ -63,11 +65,12 @@ describe('user ui preferences helpers', () => {
   });
 
   beforeEach(() => {
+    setActivePinia(createPinia());
     clearCache();
     resetPreferences();
   });
 
-  it('builds diff payload and excludes runtime-only fields', () => {
+  it('builds complete whitelist payload and excludes runtime-only fields', () => {
     updatePreferences({
       app: {
         isMobile: true,
@@ -82,14 +85,31 @@ describe('user ui preferences helpers', () => {
       },
     });
 
-    expect(buildPersistableUiPreferencesPayload()).toEqual({
+    const payload = buildPersistableUiPreferencesPayload('Asia/Tokyo');
+    expect(payload).toMatchObject({
       app: {
         locale: 'en-US',
       },
       theme: {
         mode: 'light',
       },
+      timezone: 'Asia/Tokyo',
     });
+  });
+
+  it('keeps builtin values selected by the user when the tenant uses different defaults', async () => {
+    const { coreAuthApiService } = await import('#/api');
+    const original = await coreAuthApiService.getUiMeta();
+    const tenantMeta = { ...original, ui_preferences: { theme: { mode: 'light' } } };
+    applyUiMetaPreferences(tenantMeta);
+    updatePreferences({ theme: { mode: 'dark' } });
+    const payload = buildPersistableUiPreferencesPayload('Asia/Tokyo');
+    vi.mocked(coreAuthApiService.getUiMeta).mockResolvedValueOnce(tenantMeta);
+    await applySavedUiPreferences(createUserInfo({ ui_preferences: payload }));
+    expect(preferences.theme.mode).toBe('dark');
+    expect(payload.app).not.toHaveProperty('name');
+    expect(payload.app).not.toHaveProperty('isMobile');
+    expect(payload).not.toHaveProperty('logo');
   });
 
   it('sanitizes saved preferences from user extra', () => {
@@ -102,6 +122,7 @@ describe('user ui preferences helpers', () => {
         theme: {
           mode: 'light',
         },
+        timezone: 'Asia/Shanghai',
       },
     });
 
@@ -112,10 +133,20 @@ describe('user ui preferences helpers', () => {
       theme: {
         mode: 'light',
       },
+      timezone: 'Asia/Shanghai',
     });
   });
 
+  it('ignores unsupported saved timezones', () => {
+    const saved = extractSavedUiPreferences(createUserInfo({
+      ui_preferences: { timezone: 'Not/A_Timezone' },
+    }));
+
+    expect(saved).not.toHaveProperty('timezone');
+  });
+
   it('resets local preferences when server has no saved payload', async () => {
+    await useTimezoneStore().setTimezone('Asia/Tokyo');
     updatePreferences({
       app: {
         locale: 'en-US',
@@ -129,9 +160,11 @@ describe('user ui preferences helpers', () => {
 
     expect(preferences.app.locale).toBe('zh-CN');
     expect(preferences.theme.mode).toBe('dark');
+    expect(useTimezoneStore().timezone).toBe('Asia/Tokyo');
   });
 
   it('applies saved preferences and overrides stale local cache', async () => {
+    await useTimezoneStore().setTimezone('Asia/Tokyo');
     updatePreferences({
       app: {
         locale: 'zh-CN',
@@ -152,6 +185,7 @@ describe('user ui preferences helpers', () => {
         sidebar: {
           collapsed: true,
         },
+        timezone: 'Asia/Shanghai',
       },
     }));
 
@@ -159,6 +193,19 @@ describe('user ui preferences helpers', () => {
     expect(preferences.sidebar.collapsed).toBe(true);
     expect(preferences.theme.mode).toBe('dark');
     expect(preferences.widget.refresh).toBe(true);
+    expect(preferences).not.toHaveProperty('timezone');
+    expect(useTimezoneStore().timezone).toBe('Asia/Shanghai');
+  });
+
+  it('applies a timezone-only account preference without changing layout preferences', async () => {
+    await useTimezoneStore().setTimezone('Asia/Tokyo');
+
+    await applySavedUiPreferences(createUserInfo({
+      ui_preferences: { timezone: 'Asia/Shanghai' },
+    }));
+
+    expect(useTimezoneStore().timezone).toBe('Asia/Shanghai');
+    expect(preferences).not.toHaveProperty('timezone');
   });
 
   it('applies runtime logo and restores builtin logo when cleared', () => {
@@ -225,5 +272,16 @@ describe('user ui preferences helpers', () => {
     });
     expect(preferences.copyright.enable).toBe(false);
     expect(preferences.footer.enable).toBe(false);
+  });
+
+  it('respects an explicitly disabled footer while keeping login copyright enabled', async () => {
+    const { coreAuthApiService } = await import('#/api');
+    applyUiMetaPreferences({
+      ...await coreAuthApiService.getUiMeta(),
+      ui_preferences: { footer: { enable: false, fixed: true } },
+    });
+    expect(preferences.copyright.enable).toBe(true);
+    expect(preferences.footer.enable).toBe(false);
+    expect(preferences.footer.fixed).toBe(true);
   });
 });

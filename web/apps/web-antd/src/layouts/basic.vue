@@ -13,7 +13,7 @@ import {
   UserDropdown,
 } from '@vben/layouts';
 import { preferences, preferencesManager, resetPreferences } from '@vben/preferences';
-import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
+import { useAccessStore, useTabbarStore, useTimezoneStore, useUserStore } from '@vben/stores';
 import { message, Modal } from 'ant-design-vue';
 
 import {
@@ -22,7 +22,6 @@ import {
   getAuthEntryConfig,
   getAuthHomePath,
   getAuthProfilePath,
-  isDefaultAuthEntry,
   isPluginAuthEntry,
   profileApiService,
 } from '#/api';
@@ -42,21 +41,23 @@ const userStore = useUserStore();
 const authStore = useAuthStore();
 const accessStore = useAccessStore();
 const tabbarStore = useTabbarStore();
+const timezoneStore = useTimezoneStore();
 const route = useRoute();
 const router = useRouter();
 const { destroyWatermark, updateWatermark } = useWatermark();
 const currentEntry = computed(() => getAuthEntryByUserInfo(userStore.userInfo) || getAuthEntry());
 const currentEntryConfig = computed(() => getAuthEntryConfig(currentEntry.value));
 const isPluginClient = computed(() => isPluginAuthEntry(currentEntry.value));
-const isDefaultEntry = computed(() => isDefaultAuthEntry(currentEntry.value));
+// 平台通知和全站缓存属于控制端能力；客户系统端虽是默认入口，也不能携带客户 Token 调用 Platform API。
+const isPlatformEntry = computed(() => currentEntry.value === 'platform');
 const notificationProvider = computed(() => getNotificationProvider());
 const cacheClearProvider = computed(() => getCacheClearProvider());
-const showDot = computed(() => isDefaultEntry.value && unreadCount.value > 0);
-const canRefreshCache = computed(() => isDefaultEntry.value && Boolean(accessStore.accessToken) && Boolean(cacheClearProvider.value));
+const showDot = computed(() => isPlatformEntry.value && unreadCount.value > 0);
+const canRefreshCache = computed(() => isPlatformEntry.value && Boolean(accessStore.accessToken) && Boolean(cacheClearProvider.value));
 
 async function loadNotifications() {
   const provider = notificationProvider.value;
-  if (!accessStore.accessToken || !isDefaultEntry.value || !provider) {
+  if (!accessStore.accessToken || !isPlatformEntry.value || !provider) {
     notifications.value = [];
     unreadCount.value = 0;
     return;
@@ -70,7 +71,7 @@ async function loadNotifications() {
     notifications.value = inbox;
     unreadCount.value = unread;
   } catch (error) {
-    console.error('load notifications failed', error);
+    console.error('load notifications failed');
   }
 }
 
@@ -171,7 +172,7 @@ async function handleLogout() {
 async function handleSavePreferences() {
   try {
     const data = await profileApiService.savePreferences({
-      ui_preferences: buildPersistableUiPreferencesPayload(),
+      ui_preferences: buildPersistableUiPreferencesPayload(timezoneStore.timezone),
     });
 
     userStore.setUserInfo(data);
@@ -270,7 +271,7 @@ onMounted(() => {
         @logout="handleLogout"
       />
     </template>
-    <template v-if="isDefaultEntry && notificationProvider" #notification>
+    <template v-if="isPlatformEntry && notificationProvider" #notification>
       <Notification
         :dot="showDot"
         :notifications="notifications"

@@ -166,9 +166,11 @@ export const ERROR_MESSAGES = {
  * 日志配置
  */
 export const LOG_CONFIG = {
-  ENABLE_REQUEST_LOG: ENV_CONFIG.isDev, // 开发环境启用请求日志
-  ENABLE_RESPONSE_LOG: ENV_CONFIG.isDev, // 开发环境启用响应日志
-  ENABLE_ERROR_LOG: true, // 始终启用错误日志
+  // 请求和响应可能携带密码密文、令牌或数据库连接信息，默认不写入浏览器控制台。
+  ENABLE_REQUEST_LOG: false,
+  ENABLE_RESPONSE_LOG: false,
+  // 开发环境保留脱敏后的错误摘要，生产环境避免把运行时细节暴露给浏览器用户。
+  ENABLE_ERROR_LOG: ENV_CONFIG.isDev,
 } as const;
 
 // ==================== 代理配置 ====================

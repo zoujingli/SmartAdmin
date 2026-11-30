@@ -1,3 +1,4 @@
+import { currentTenantCode } from '#/utils/client-identity';
 /**
  * 该文件可自行根据业务逻辑进行调整
  */
@@ -98,6 +99,14 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
       }
       config.headers.Authorization = formatToken(accessStore.accessToken);
       config.headers['Accept-Language'] = preferences.app.locale;
+      // 公共主域名没有可用于定位客户的 Host；登录页保存的客户编码必须随每个业务请求
+      // 通过标准请求头传递，后端据此建立租户上下文并拒绝跨客户请求。
+      if (typeof window !== 'undefined') {
+        const tenantCode = getAuthEntry() === 'platform' ? '' : currentTenantCode();
+        if (tenantCode) {
+          config.headers['X-Tenant-Code'] = tenantCode;
+        }
+      }
       return config;
     },
   });

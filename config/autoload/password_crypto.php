@@ -8,8 +8,12 @@ declare(strict_types=1);
  * @license https://github.com/zoujingli/SmartAdmin/blob/master/LICENSE
  * @document https://zoujingli.github.io/SmartAdmin
  */
+use function Hyperf\Support\env;
+
+$keyPath = trim((string)env('PASSWORD_CRYPTO_KEY_PATH', ''));
+
 return [
-    // RSA 私钥由系统自动维护在运行目录；公钥由私钥实时导出，不需要部署人员配置证书或公钥文件。
-    'key_path' => runpath('runtime/keys/password_crypto.pem'),
+    // 多实例必须通过 PASSWORD_CRYPTO_KEY_PATH 指向同一份受保护密钥，避免负载均衡后 kid 不一致。
+    'key_path' => $keyPath !== '' ? $keyPath : runpath('runtime/keys/password_crypto.pem'),
     'key_bits' => 3072,
 ];

@@ -6,7 +6,6 @@
 
 | 项目 | 约定 |
 |------|------|
-| Base URL | 文档在线调试默认使用 `https://smart.thinkadmin.top`；本地联调时手动改为 `http://127.0.0.1:9501` 或实际后端地址 |
 | Content-Type | JSON 接口使用 `application/json`，上传接口使用 `multipart/form-data` |
 | 认证方式 | 登录后携带访问令牌，通常使用 `Authorization: Bearer <token>` |
 | 时间格式 | 日期使用 `YYYY-MM-DD`，日期时间使用 `YYYY-MM-DD HH:mm:ss`；新增跨字段日期/时间范围统一使用 `start_date`、`after_date` |
@@ -26,7 +25,7 @@
 | Model | `$fillable`、`$hidden`、类型转换、软删、关联和审计字段 |
 | 前端页面 | 表单必填、按钮权限、二次确认、导出和上传行为 |
 
-后台 `/system/**` 接口继续使用登录 Token + RBAC。插件前台接口和开放接口按各自文档声明的认证方式处理，不能混用 System Token、插件 Token 和开放接口 Token。
+后台 `/platform/**` 接口继续使用登录 Token + RBAC。插件前台接口和开放接口按各自文档声明的认证方式处理，不能混用平台 Token、插件 Token 和开放接口 Token。
 
 
 ## 接口页标准
@@ -41,7 +40,7 @@
 | 请求示例 | 使用 `jsonc`，关键字段带中文注释，去掉注释后可解析 |
 | 响应示例 | 使用 `jsonc`，保留 `code/info/data/path` 标准响应壳，并展开本接口 `data` 的可对接字段 |
 | 关键约束 | 写明租户、数据范围、敏感字段、幂等、金额单位、状态流转等 |
-| 源码来源 | 列出 Controller、Service、Mapper、Model、前端页面或插件清单 |
+| 源码来源 | 列出 Controller、Service、Model、前端页面或插件清单；查询实现同时标出 Service 使用的 Mapper |
 
 每个具体接口案例固定按“请求 `jsonc` → `api-test` 在线调试配置 → 响应 `jsonc`”维护。请求示例需要精确列出 `headers/query/body` 字段并写中文注释；响应示例需要写清 `code/info/data/path`，列表接口展示 `items/pageInfo`，选项/树接口展示数组结构，详情和写操作展示对象或已处理 ID，不能用“见字段说明”替代具体字段。
 
@@ -55,7 +54,6 @@
 
 写操作通常带 `#[Logger]`，会记录操作日志；敏感字段按注解和全局脱敏规则过滤。
 
-System 后台和插件前台使用独立登录入口与 Token 缓存。`/system/auth/ui-meta` 是公开的低敏界面元信息接口；`/system/data/ui-meta` 是登录态元信息接口，接受实现 `UserModelInterface` 的有效用户模型，但不能代表其他 `/system/**` 业务接口对插件 Token 开放。
 
 ## 插件分发标识
 
@@ -70,7 +68,7 @@ System 后台和插件前台使用独立登录入口与 Token 缓存。`/system/
 ## 开放接口认证口径
 
 - 普通后台接口：使用 `Authorization: Bearer <token>`，权限由 `#[Auth]` 与菜单按钮 code 控制。
-- 插件独立前台接口：使用插件自己的登录入口和 Token 缓存，不能直接复用 System 后台 Token。
+- 业务插件接口：默认使用 System 业务用户 Token，不能直接复用平台控制端 Token；独立身份域插件必须显式声明自己的用户模型、登录入口和权限链。
 - AI 辅助接口只服务后台运营录入，返回候选内容和差异，不直接写库、不自动发布，也不进入 `/website/**` 开放接口。
 
 ## 统一响应
@@ -89,7 +87,7 @@ System 后台和插件前台使用独立登录入口与 Token 缓存。`/system/
     "id": 1
   },
   // path: 当前请求路径。
-  "path": "/system/user/index"
+  "path": "/platform/user/index"
 }
 ```
 
@@ -104,7 +102,7 @@ System 后台和插件前台使用独立登录入口与 Token 缓存。`/system/
   // data: 失败时通常为空，部分业务会返回辅助定位数据。
   "data": null,
   // path: 当前请求路径。
-  "path": "/system/user/delete/1"
+  "path": "/platform/user/delete/1"
 }
 ```
 
@@ -156,7 +154,7 @@ HTTP status 固定返回 `200`；业务状态统一读取 `body.code`。项目�
     "extra": {}
   },
   // path: 当前请求路径。
-  "path": "/system/user/index"
+  "path": "/platform/user/index"
 }
 ```
 
@@ -201,25 +199,20 @@ HTTP status 固定返回 `200`；业务状态统一读取 `body.code`。项目�
 - [认证接口](./认证接口.md)
 - [系统数据接口](./系统数据接口.md)
 - [用户接口](./用户接口.md)
-- [角色菜单接口](./角色菜单接口.md)
+- [角色授权接口](./角色菜单接口.md)
 - [组织岗位接口](./组织岗位接口.md)
 - [文件接口](./文件接口.md)
 - [日志公告接口](./日志公告接口.md)
 - [租户接口](./租户接口.md)
-- [微信客户端接口](./微信客户端接口.md)
-- [微信开放平台接口（会员授权）](./微信开放平台接口.md)
-- [资产管理接口（会员授权）](./资产管理接口.md)
-- [积分管理接口（会员授权）](./积分管理接口.md)
 - [开放接口认证标准](./开放接口认证标准.md)
-- [智能通道接口（会员授权）](./智能通道接口.md)
 
 ## 调试顺序
 
 接口调试建议按以下顺序：
 
 1. 登录获取 Token。
-2. 调用 `/system/auth/profile` 确认用户信息。
-3. 调用 `/system/auth/codes` 或菜单权限接口确认权限码。
+2. 调用 `/platform/auth/profile` 确认用户信息。
+3. 调用 `/platform/auth/codes` 或菜单权限接口确认权限码。
 4. 调用目标接口。
 5. 若返回 403，检查角色授权和节点同步。
 6. 若列表为空，检查数据范围、租户上下文和查询条件。

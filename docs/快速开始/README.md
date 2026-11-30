@@ -37,7 +37,7 @@ SmartAdmin 生态采用“私有 Developer 统一维护、公开 SmartAdmin 直�
 
 - 生态维护者只在 `SmartAdminDeveloper` 私有仓开发和打 TAG，由 Actions 同步基础库、构建器、公开主仓和插件 ZIP。
 - 普通用户优先使用 `composer create-project zoujingli/smartadmin SmartAdmin` 创建公开正式版项目，也可以克隆公开 `SmartAdmin` 仓库跟踪最新源码。
-- 需要扩展插件时，在 SmartAdmin 源码环境使用 `xadmin:plugin:install <zip>` 安装插件；更新同一插件时使用 `--force` 覆盖安装，并重新执行前端构建。
+- 需要扩展插件时，在 SmartAdmin 源码环境使用 `smart:plugin:install <zip>` 安装插件；更新同一插件时使用 `--force` 覆盖安装，并重新执行前端构建。
 - 已发布 Phar/SFX 二进制只运行随包构建进去的插件，不作为运行时远程插件市场；新增或更新插件后应在源码环境重新构建发布包。
 
 公开文档会展示会员授权插件的接口和使用说明，便于评估与联调；这不表示开源版已经包含对应源码或 ZIP。插件是否可安装以授权交付物和当前源码目录为准。
@@ -46,11 +46,9 @@ SmartAdmin 生态采用“私有 Developer 统一维护、公开 SmartAdmin 直�
 
 | 场景 | 正确入口 | 边界 |
 |------|----------|------|
-| 本地开发 | `./bin/smart.php` 或 `./bin/smart.php watch` | 默认 watch，只用于源码期开发。 |
-| 生产前台服务 | `./bin/smart.php start` 或发布二进制 `start` | 必须由 systemd、Supervisor 或容器编排托管。 |
-| 本地建表初始化 | `composer setup` | 开发期会执行迁移、菜单同步和权限节点同步。 |
-| 发布安装升级 | `xadmin:release:install` / `xadmin:release:restore --install` | 使用 release 安装包，不在正式 Phar/SFX 中执行 migrate。 |
-| 插件安装更新 | 源码/CI 环境的 `xadmin:plugin:*` | 安装后重新执行前端构建；发布二进制不注册这些命令。 |
+| 本地建表初始化 | `composer setup` | 开发期会执行迁移和权限节点注册。 |
+| 发布安装升级 | `smart:release:install` / `smart:release:restore --install` | 使用 release 安装包，不在正式 Phar/SFX 中执行 migrate。 |
+| 插件安装更新 | 源码/CI 环境的 `smart:plugin:*` | 安装后重新执行前端构建；发布二进制不注册这些命令。 |
 
 ## 最小可用路径
 
@@ -61,7 +59,6 @@ composer create-project zoujingli/smartadmin SmartAdmin
 cd SmartAdmin
 cp .env.example .env
 composer setup
-./bin/smart.php
 
 cd web
 pnpm install
@@ -91,7 +88,6 @@ composer create-project zoujingli/smartadmin SmartAdmin
 cd SmartAdmin
 cp .env.example .env
 composer setup
-./bin/smart.php
 cd web
 pnpm install
 pnpm dev:antd
@@ -104,8 +100,7 @@ pnpm dev:antd
 | 后端 | `http://127.0.0.1:9501` 可访问，登录接口返回标准响应 |
 | 前端 | `http://localhost:5666` 打开登录页 |
 | 登录 | `admin / admin` 可登录 |
-| 在线演示 | `https://smart.thinkadmin.top` 可使用 `admin / admin` 登录 |
-| 菜单 | 登录后能看到系统管理、用户、角色、菜单等入口 |
+| 菜单 | 登录后能看到系统管理、用户、角色等清单入口 |
 | 权限 | 管理员能看到按钮，普通角色按授权展示 |
 | 文档 | `http://127.0.0.1:18100` 可打开 docsify |
 | 检查 | `composer docs:check` 通过 |
@@ -114,7 +109,6 @@ pnpm dev:antd
 
 | 入口 | 地址 | 说明 |
 |------|------|------|
-| 在线演示 | `https://smart.thinkadmin.top` | 默认账号 `admin / admin`，关键写操作受 demo 模式保护 |
 | 管理端 | `http://localhost:5666` | Vite 开发服务 |
 | 后端 API | `http://127.0.0.1:9501` | Hyperf/Swoole 服务 |
 | 文档服务 | `http://127.0.0.1:18100` | 执行 `composer docs:serve` 后访问 |
@@ -124,8 +118,7 @@ pnpm dev:antd
 
 | 命令 | 作用 |
 |------|------|
-| `composer setup` | 执行迁移、同步菜单、同步权限节点 |
-| `composer start` | 开发 watch 启动后端服务（等价于 `./bin/smart.php`） |
+| `composer setup` | 执行开发期迁移、初始化基础数据并注册鉴权节点 |
 | `composer docs:serve` | 启动独立文档静态站 |
 | `composer docs:check` | 检查 docsify 入口、导航、侧边栏规则 |
 | `composer analyse` | 后端静态检查 |
@@ -139,7 +132,7 @@ pnpm dev:antd
 |--------------|--------|
 | PHP 扩展不满足 | 回到 [环境准备](./环境准备.md) 检查运行时 |
 | 数据库连接失败 | 检查 `.env`、MySQL 账号权限和库名 |
-| 菜单为空 | 执行 `composer setup` 或单独同步菜单/节点 |
+| 菜单为空 | 检查当前身份域插件 `plugin.json`、前端构建产物和角色授权，首次初始化再执行 `composer setup` 注册鉴权节点 |
 | 前端登录 404 | 检查前端 API 地址和 Vite 代理 |
 | 登录后按钮缺失 | 检查角色授权、权限节点和前端按钮 code |
 | docs 点击无反应 | 执行 `composer docs:check` |

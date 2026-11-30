@@ -62,15 +62,15 @@ const vueEntry = path.resolve(
   appNodeModules,
   'vue/dist/vue.runtime.esm-bundler.js',
 );
-const pluginPagesModuleId = 'virtual:xadmin-plugin-pages';
+const pluginPagesModuleId = 'virtual:smart-plugin-pages';
 const resolvedPluginPagesModuleId = `\0${pluginPagesModuleId}`;
-const pluginRoutesModuleId = 'virtual:xadmin-plugin-routes';
+const pluginRoutesModuleId = 'virtual:smart-plugin-routes';
 const resolvedPluginRoutesModuleId = `\0${pluginRoutesModuleId}`;
-const pluginAuthEntriesModuleId = 'virtual:xadmin-plugin-auth-entries';
+const pluginAuthEntriesModuleId = 'virtual:smart-plugin-auth-entries';
 const resolvedPluginAuthEntriesModuleId = `\0${pluginAuthEntriesModuleId}`;
-const pluginBackendHomesModuleId = 'virtual:xadmin-plugin-backend-homes';
+const pluginBackendHomesModuleId = 'virtual:smart-plugin-backend-homes';
 const resolvedPluginBackendHomesModuleId = `\0${pluginBackendHomesModuleId}`;
-const pluginSetupsModuleId = 'virtual:xadmin-plugin-setups';
+const pluginSetupsModuleId = 'virtual:smart-plugin-setups';
 const resolvedPluginSetupsModuleId = `\0${pluginSetupsModuleId}`;
 
 interface PluginManifest {
@@ -80,6 +80,15 @@ interface PluginManifest {
     view_root?: unknown;
   };
   view_root?: unknown;
+}
+
+interface PluginDescriptor {
+  pluginName: string;
+  pluginDir: string;
+  manifestFile: string;
+  manifest?: PluginManifest;
+  viewRoot: string;
+  viewDir: string;
 }
 
 function normalizeBackendUrl(raw: string): string {
@@ -125,6 +134,61 @@ function readPluginManifest(file: string): PluginManifest | undefined {
   }
 }
 
+function isDirectory(directory: string): boolean {
+  try {
+    return fs.statSync(directory).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 为一次 Vite 配置或热更新周期建立插件描述快照。
+ *
+ * 清单文件即使 JSON 无法解析也保留在快照中，便于 watcher 继续监听并在下一轮重新读取；
+ * 只有同时存在有效 view_root 和目录的插件才参与页面、路由、认证入口和 setup 扫描。
+ */
+function getPluginDescriptors(): PluginDescriptor[] {
+  if (!fs.existsSync(pluginRoot)) {
+    return [];
+  }
+
+  const descriptors: PluginDescriptor[] = [];
+  for (const plugin of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
+    if (!plugin.isDirectory()) {
+      continue;
+    }
+
+    const pluginDir = path.join(pluginRoot, plugin.name);
+    const manifestFile = path.join(pluginDir, 'plugin.json');
+    try {
+      if (!fs.statSync(manifestFile).isFile()) {
+        continue;
+      }
+    } catch {
+      continue;
+    }
+
+    const manifest = readPluginManifest(manifestFile);
+    const viewRoot = normalizePluginResourcePath(
+      manifest?.plugin?.view_root ?? manifest?.view_root,
+    );
+    const viewDir = viewRoot ? path.join(pluginDir, viewRoot) : '';
+
+    descriptors.push({
+      pluginName: plugin.name,
+      pluginDir,
+      manifestFile,
+      manifest,
+      viewRoot,
+      viewDir:
+        viewDir && isDirectory(viewDir) ? viewDir : '',
+    });
+  }
+
+  return descriptors.sort((left, right) => left.pluginName.localeCompare(right.pluginName));
+}
+
 function walkVueFiles(root: string): string[] {
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
     return [];
@@ -150,55 +214,24 @@ function fsImportPath(file: string): string {
   return `/@fs/${file.replaceAll('\\', '/')}`;
 }
 
-function getPluginManifestFiles(): string[] {
-  if (!fs.existsSync(pluginRoot)) {
-    return [];
-  }
-
-  const files: string[] = [];
-  for (const plugin of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
-    if (!plugin.isDirectory()) {
-      continue;
-    }
-
-    const file = path.join(pluginRoot, plugin.name, 'plugin.json');
-    if (fs.existsSync(file) && fs.statSync(file).isFile()) {
-      files.push(file);
-    }
-  }
-
-  return files.sort();
+function getPluginManifestFiles(descriptors = getPluginDescriptors()): string[] {
+  return descriptors.map((descriptor) => descriptor.manifestFile);
 }
 
-function createPluginPagesModule(): string {
+function createPluginPagesModule(descriptors = getPluginDescriptors()): string {
   const entries: string[] = [];
-  if (!fs.existsSync(pluginRoot)) {
-    return 'export default {};';
-  }
-
-  for (const plugin of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
-    if (!plugin.isDirectory()) {
+  for (const descriptor of descriptors) {
+    if (!descriptor.viewRoot || !descriptor.viewDir) {
       continue;
     }
 
-    const pluginName = plugin.name;
-    const pluginDir = path.join(pluginRoot, pluginName);
-    const manifest = readPluginManifest(path.join(pluginDir, 'plugin.json'));
-    const viewRoot = normalizePluginResourcePath(
-      manifest?.plugin?.view_root ?? manifest?.view_root,
-    );
-    if (!viewRoot) {
-      continue;
-    }
-
-    const viewDir = path.join(pluginDir, viewRoot);
-    for (const file of walkVueFiles(viewDir)) {
-      const view = path.relative(viewDir, file).replaceAll('\\', '/');
+    for (const file of walkVueFiles(descriptor.viewDir)) {
+      const view = path.relative(descriptor.viewDir, file).replaceAll('\\', '/');
       const importPath = fsImportPath(file);
       const aliases = [
-        `@plugin/${pluginName}/views/${view}`,
-        `@plugin/${pluginName}/view/${view}`,
-        `plugin/${pluginName}/${viewRoot}/${view}`,
+        `@plugin/${descriptor.pluginName}/views/${view}`,
+        `@plugin/${descriptor.pluginName}/view/${view}`,
+        `plugin/${descriptor.pluginName}/${descriptor.viewRoot}/${view}`,
       ];
 
       for (const alias of aliases) {
@@ -211,28 +244,15 @@ function createPluginPagesModule(): string {
 }
 
 
-function getPluginRouteFiles(): string[] {
-  if (!fs.existsSync(pluginRoot)) {
-    return [];
-  }
-
+function getPluginRouteFiles(descriptors = getPluginDescriptors()): string[] {
   const files: string[] = [];
-  for (const plugin of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
-    if (!plugin.isDirectory()) {
-      continue;
-    }
-
-    const pluginDir = path.join(pluginRoot, plugin.name);
-    const manifest = readPluginManifest(path.join(pluginDir, 'plugin.json'));
-    const viewRoot = normalizePluginResourcePath(
-      manifest?.plugin?.view_root ?? manifest?.view_root,
-    );
-    if (!viewRoot) {
+  for (const descriptor of descriptors) {
+    if (!descriptor.viewDir) {
       continue;
     }
 
     for (const routeFile of ['routes.ts', 'routes.mts']) {
-      const file = path.join(pluginDir, viewRoot, routeFile);
+      const file = path.join(descriptor.viewDir, routeFile);
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
         files.push(file);
       }
@@ -242,28 +262,15 @@ function getPluginRouteFiles(): string[] {
   return files.sort();
 }
 
-function getPluginAuthEntryFiles(): string[] {
-  if (!fs.existsSync(pluginRoot)) {
-    return [];
-  }
-
+function getPluginAuthEntryFiles(descriptors = getPluginDescriptors()): string[] {
   const files: string[] = [];
-  for (const plugin of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
-    if (!plugin.isDirectory()) {
-      continue;
-    }
-
-    const pluginDir = path.join(pluginRoot, plugin.name);
-    const manifest = readPluginManifest(path.join(pluginDir, 'plugin.json'));
-    const viewRoot = normalizePluginResourcePath(
-      manifest?.plugin?.view_root ?? manifest?.view_root,
-    );
-    if (!viewRoot) {
+  for (const descriptor of descriptors) {
+    if (!descriptor.viewDir) {
       continue;
     }
 
     for (const configFile of ['auth-entry.ts', 'auth-entry.mts']) {
-      const file = path.join(pluginDir, viewRoot, configFile);
+      const file = path.join(descriptor.viewDir, configFile);
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
         files.push(file);
       }
@@ -274,27 +281,18 @@ function getPluginAuthEntryFiles(): string[] {
 }
 
 function getPluginSetupFiles(): string[] {
-  if (!fs.existsSync(pluginRoot)) {
-    return [];
-  }
+  return getPluginSetupFilesForDescriptors(getPluginDescriptors());
+}
 
+function getPluginSetupFilesForDescriptors(descriptors: PluginDescriptor[]): string[] {
   const files: string[] = [];
-  for (const plugin of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
-    if (!plugin.isDirectory()) {
-      continue;
-    }
-
-    const pluginDir = path.join(pluginRoot, plugin.name);
-    const manifest = readPluginManifest(path.join(pluginDir, 'plugin.json'));
-    const viewRoot = normalizePluginResourcePath(
-      manifest?.plugin?.view_root ?? manifest?.view_root,
-    );
-    if (!viewRoot) {
+  for (const descriptor of descriptors) {
+    if (!descriptor.viewDir) {
       continue;
     }
 
     for (const setupFile of ['setup.ts', 'setup.mts']) {
-      const file = path.join(pluginDir, viewRoot, setupFile);
+      const file = path.join(descriptor.viewDir, setupFile);
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
         files.push(file);
       }
@@ -304,8 +302,8 @@ function getPluginSetupFiles(): string[] {
   return files.sort();
 }
 
-function createPluginRoutesModule(): string {
-  const files = getPluginRouteFiles();
+function createPluginRoutesModule(descriptors = getPluginDescriptors()): string {
+  const files = getPluginRouteFiles(descriptors);
   if (files.length === 0) {
     return 'const routes = [];\nexport default routes;\n';
   }
@@ -321,8 +319,8 @@ function createPluginRoutesModule(): string {
     + 'export default routes;\n';
 }
 
-function createPluginAuthEntriesModule(): string {
-  const files = getPluginAuthEntryFiles();
+function createPluginAuthEntriesModule(descriptors = getPluginDescriptors()): string {
+  const files = getPluginAuthEntryFiles(descriptors);
   if (files.length === 0) {
     return 'const authEntries = [];\nexport default authEntries;\n';
   }
@@ -337,8 +335,8 @@ function createPluginAuthEntriesModule(): string {
     + 'export default authEntries;\n';
 }
 
-function createPluginSetupsModule(): string {
-  const files = getPluginSetupFiles();
+function createPluginSetupsModule(descriptors = getPluginDescriptors()): string {
+  const files = getPluginSetupFilesForDescriptors(descriptors);
   if (files.length === 0) {
     return 'export async function setupPlugins() {}\n';
   }
@@ -353,12 +351,11 @@ function createPluginSetupsModule(): string {
     + `export async function setupPlugins(appContext = {}) {\n  ${calls.join('\n  ')}\n}\n`;
 }
 
-function createPluginBackendHomesModule(): string {
+function createPluginBackendHomesModule(descriptors = getPluginDescriptors()): string {
   const entries: Array<{ homePath: string; routePrefix: string }> = [];
 
-  for (const file of getPluginManifestFiles()) {
-    const manifest = readPluginManifest(file);
-    for (const app of Array.isArray(manifest?.apps) ? manifest.apps : []) {
+  for (const descriptor of descriptors) {
+    for (const app of Array.isArray(descriptor.manifest?.apps) ? descriptor.manifest.apps : []) {
       const item = app as Record<string, unknown>;
       const routePrefix = normalizeRoutePath(item.route);
       if (routePrefix === '/') {
@@ -378,39 +375,60 @@ function createPluginBackendHomesModule(): string {
   return `const backendHomes = ${JSON.stringify(entries, null, 2)};\nexport default backendHomes;\n`;
 }
 
-function isPluginRouteFile(file: string): boolean {
+function isPluginRouteFile(file: string, descriptors = getPluginDescriptors()): boolean {
   const normalized = file.replaceAll('\\', '/');
 
-  return getPluginRouteFiles().some((routeFile) => routeFile.replaceAll('\\', '/') === normalized);
+  return getPluginRouteFiles(descriptors).some((routeFile) => routeFile.replaceAll('\\', '/') === normalized);
 }
 
-function isPluginManifestFile(file: string): boolean {
+function isPluginManifestFile(file: string, descriptors = getPluginDescriptors()): boolean {
   const normalized = file.replaceAll('\\', '/');
 
-  return getPluginManifestFiles().some((manifestFile) => manifestFile.replaceAll('\\', '/') === normalized);
+  return isPluginManifestPath(normalized)
+    || getPluginManifestFiles(descriptors).some((manifestFile) => manifestFile.replaceAll('\\', '/') === normalized);
 }
 
-function isPluginAuthEntryFile(file: string): boolean {
+function isPluginManifestPath(file: string): boolean {
+  const normalizedRoot = pluginRoot.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalized = file.replaceAll('\\', '/');
+  const relative = normalized.startsWith(`${normalizedRoot}/`)
+    ? normalized.slice(normalizedRoot.length + 1)
+    : '';
+
+  return relative.split('/').length === 2 && relative.endsWith('/plugin.json');
+}
+
+function isPluginAuthEntryFile(file: string, descriptors = getPluginDescriptors()): boolean {
   const normalized = file.replaceAll('\\', '/');
 
-  return getPluginAuthEntryFiles().some((configFile) => configFile.replaceAll('\\', '/') === normalized);
+  return getPluginAuthEntryFiles(descriptors).some((configFile) => configFile.replaceAll('\\', '/') === normalized);
 }
 
-function isPluginSetupFile(file: string): boolean {
+function isPluginSetupFile(file: string, descriptors = getPluginDescriptors()): boolean {
   const normalized = file.replaceAll('\\', '/');
 
-  return getPluginSetupFiles().some((setupFile) => setupFile.replaceAll('\\', '/') === normalized);
+  return getPluginSetupFilesForDescriptors(descriptors).some((setupFile) => setupFile.replaceAll('\\', '/') === normalized);
 }
 
-function pluginPagesVirtualModule(): Plugin {
+function pluginPagesVirtualModule(initialDescriptors?: PluginDescriptor[]): Plugin {
+  let descriptors: PluginDescriptor[] | undefined = initialDescriptors;
+  const snapshot = (): PluginDescriptor[] => {
+    descriptors ??= getPluginDescriptors();
+    return descriptors;
+  };
+
   return {
-    name: 'xadmin-plugin-pages',
+    name: 'smart-plugin-pages',
     configureServer(server) {
-      const viewRoots = getPluginViewRoots();
-      const routeFiles = getPluginRouteFiles();
-      const authEntryFiles = getPluginAuthEntryFiles();
-      const setupFiles = getPluginSetupFiles();
-      const manifestFiles = getPluginManifestFiles();
+      descriptors = getPluginDescriptors();
+      const current = snapshot();
+      // 监听插件根目录，保证新增/删除插件及清单切换 view_root 后仍能进入同一套虚拟模块刷新链路。
+      server.watcher.add(pluginRoot);
+      const viewRoots = getPluginViewRoots(current);
+      const routeFiles = getPluginRouteFiles(current);
+      const authEntryFiles = getPluginAuthEntryFiles(current);
+      const setupFiles = getPluginSetupFilesForDescriptors(current);
+      const manifestFiles = getPluginManifestFiles(current);
       if (viewRoots.length > 0) {
         server.watcher.add(viewRoots);
       }
@@ -428,11 +446,17 @@ function pluginPagesVirtualModule(): Plugin {
       }
     },
     handleHotUpdate(ctx) {
-      const isViewFile = isPluginViewFile(ctx.file);
-      const isRouteFile = isPluginRouteFile(ctx.file);
-      const isAuthEntryFile = isPluginAuthEntryFile(ctx.file);
-      const isSetupFile = isPluginSetupFile(ctx.file);
-      const isManifestFile = isPluginManifestFile(ctx.file);
+      const previous = snapshot();
+      const next = getPluginDescriptors();
+      // 清单变更可能删除旧 view_root、routes.ts 或 setup.ts。分类时合并前后快照，
+      // 避免旧路径已经从新快照消失后，热更新被误判为与插件无关。
+      const current = [...previous, ...next];
+      const isViewFile = isPluginViewFile(ctx.file, current);
+      const isRouteFile = isPluginRouteFile(ctx.file, current);
+      const isAuthEntryFile = isPluginAuthEntryFile(ctx.file, current);
+      const isSetupFile = isPluginSetupFile(ctx.file, current);
+      const isManifestFile = isPluginManifestFile(ctx.file, current);
+      descriptors = next;
       if (!isViewFile && !isRouteFile && !isAuthEntryFile && !isSetupFile && !isManifestFile) {
         return;
       }
@@ -495,20 +519,21 @@ function pluginPagesVirtualModule(): Plugin {
       return undefined;
     },
     load(id) {
+      const current = snapshot();
       if (id === resolvedPluginPagesModuleId) {
-        return createPluginPagesModule();
+        return createPluginPagesModule(current);
       }
       if (id === resolvedPluginRoutesModuleId) {
-        return createPluginRoutesModule();
+        return createPluginRoutesModule(current);
       }
       if (id === resolvedPluginAuthEntriesModuleId) {
-        return createPluginAuthEntriesModule();
+        return createPluginAuthEntriesModule(current);
       }
       if (id === resolvedPluginBackendHomesModuleId) {
-        return createPluginBackendHomesModule();
+        return createPluginBackendHomesModule(current);
       }
       if (id === resolvedPluginSetupsModuleId) {
-        return createPluginSetupsModule();
+        return createPluginSetupsModule(current);
       }
       return undefined;
     },
@@ -530,43 +555,20 @@ function staticFaviconPlugin(): Plugin {
         type: 'asset',
       });
     },
-    name: 'xadmin-static-favicon',
+    name: 'smart-static-favicon',
   };
 }
 
-function getPluginViewRoots(): string[] {
-  if (!fs.existsSync(pluginRoot)) {
-    return [];
-  }
-
-  const roots: string[] = [];
-  for (const plugin of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
-    if (!plugin.isDirectory()) {
-      continue;
-    }
-
-    const pluginDir = path.join(pluginRoot, plugin.name);
-    const manifest = readPluginManifest(path.join(pluginDir, 'plugin.json'));
-    const viewRoot = normalizePluginResourcePath(
-      manifest?.plugin?.view_root ?? manifest?.view_root,
-    );
-    if (!viewRoot) {
-      continue;
-    }
-
-    const viewDir = path.join(pluginDir, viewRoot);
-    if (fs.existsSync(viewDir) && fs.statSync(viewDir).isDirectory()) {
-      roots.push(viewDir);
-    }
-  }
-
-  return roots;
+function getPluginViewRoots(descriptors = getPluginDescriptors()): string[] {
+  return descriptors
+    .map((descriptor) => descriptor.viewDir)
+    .filter((viewDir): viewDir is string => viewDir !== '');
 }
 
-function isPluginViewFile(file: string): boolean {
+function isPluginViewFile(file: string, descriptors = getPluginDescriptors()): boolean {
   const normalized = file.replaceAll('\\', '/');
 
-  return getPluginViewRoots().some((root) => {
+  return getPluginViewRoots(descriptors).some((root) => {
     const normalizedRoot = root.replaceAll('\\', '/');
 
     return normalized.startsWith(`${normalizedRoot}/`) && normalized.endsWith('.vue');
@@ -582,6 +584,7 @@ const configure: DefineApplicationOptions = async (config?: ConfigEnv) => {
   );
   const isDev = mode === 'development';
   const useProxy = isDev && isTruthyEnv(env.VITE_DEV_USE_PROXY);
+  const pluginDescriptors = getPluginDescriptors();
 
   /** 开发环境下由本文件注入，避免 .env 里 GLOB/BACKEND 与代理开关不同步 */
   const devDefine: Record<string, string> = {};
@@ -613,7 +616,11 @@ const configure: DefineApplicationOptions = async (config?: ConfigEnv) => {
     },
     vite: {
       ...(Object.keys(devDefine).length > 0 ? { define: devDefine } : {}),
-      plugins: [pluginPagesVirtualModule(), staticFaviconPlugin(), pluginSkillArchives(getPluginViewRoots())],
+      plugins: [
+        pluginPagesVirtualModule(pluginDescriptors),
+        staticFaviconPlugin(),
+        pluginSkillArchives(getPluginViewRoots(pluginDescriptors)),
+      ],
       build: {
         outDir: websiteOutDir,
         emptyOutDir: true,

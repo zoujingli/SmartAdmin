@@ -18,6 +18,25 @@ function findRoute(rows: any[], path: string): any {
 }
 
 describe('generateRoutesByBackend', () => {
+  it('uses the root layout only once for nested menu directories', async () => {
+    const layout = vi.fn();
+    const page = vi.fn();
+    const routes = await generateRoutesByBackend({
+      fetchMenuListAsync: async () => [{
+        name: 'business', path: '/business', component: 'BasicLayout', meta: { typeCode: 'D' },
+        children: [{
+          name: 'group', path: '/business/group', component: 'BasicLayout', meta: { typeCode: 'D' },
+          children: [{ name: 'page', path: '/business/page', component: '/demo.vue', meta: { typeCode: 'M' } }],
+        }],
+      }],
+      layoutMap: { BasicLayout: layout },
+      pageMap: { '/demo.vue': page },
+    } as any);
+    expect(findRoute(routes, '/business')?.component).toBeUndefined();
+    expect(findRoute(routes, '/business/group')?.component).toBeUndefined();
+    expect(findRoute(routes, '/business/page')?.component).toBe(page);
+  });
+
   it('resolves plugin page aliases without falling back to not found', async () => {
     const dashboardComponent = vi.fn();
     const notFoundComponent = vi.fn();

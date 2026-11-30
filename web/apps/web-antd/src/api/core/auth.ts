@@ -1,6 +1,6 @@
 import type { RouteRecordStringComponent } from '@vben/types';
 
-import pluginAuthEntries from 'virtual:xadmin-plugin-auth-entries';
+import pluginAuthEntries from 'virtual:smart-plugin-auth-entries';
 
 import { useAccessStore } from '@vben/stores';
 
@@ -9,8 +9,7 @@ import { baseRequestClient, requestClient } from '#/api/request';
 import { filterAuthEntryMenus } from './auth-entry-menus';
 import { encryptPasswordFields, type PasswordPurposeKey } from './password-crypto';
 
-const AUTH_ENTRY_KEY = 'xadmin-auth-entry';
-const AUTH_ENTRY_TOKEN_PREFIX = 'xadmin-auth-token';
+import { authTokenStorageKey, clientContextKey, currentEntry, currentTenantCode, storedAuthToken } from '#/utils/client-identity';
 
 export interface AuthEntryProfileConfig {
   description?: string;
@@ -23,6 +22,7 @@ export interface AuthEntryConfig {
   authBase: string;
   default?: boolean;
   entry: string;
+  fileListPath?: string;
   homePath: string;
   loginPath: string;
   menus: RouteRecordStringComponent[];
@@ -52,6 +52,12 @@ export interface AuthUiMeta {
     icp: string;
     icpLink: string;
   };
+  ui_preferences?: Record<string, any>;
+  tenant?: {
+    id: number;
+    code: string;
+    name: string;
+  };
 }
 
 function normalizePath(value: unknown): string {
@@ -78,6 +84,7 @@ function normalizeAuthEntry(raw: any): AuthEntryConfig | null {
     authBase,
     default: raw?.default === true,
     entry,
+    fileListPath: raw?.fileListPath ? normalizePath(raw.fileListPath) : undefined,
     homePath,
     loginPath,
     menus: Array.isArray(raw?.menus) ? raw.menus : [],
@@ -115,7 +122,7 @@ export function getAuthEntryConfigs() {
 function getStoredAuthEntry() {
   const fallbackEntry = getDefaultAuthEntry().entry;
   if (typeof window === 'undefined') return fallbackEntry;
-  return window.localStorage.getItem(AUTH_ENTRY_KEY) || fallbackEntry;
+  return window.sessionStorage.getItem(`smart-auth-entry:${clientContextKey()}`) || currentEntry();
 }
 
 export function getAuthEntryConfig(entry?: string): AuthEntryConfig {
@@ -129,11 +136,11 @@ export function getAuthEntry(): string {
 
 export function setAuthEntry(entry: string) {
   const normalized = getAuthEntryConfig(entry).entry;
-  if (typeof window !== 'undefined') window.localStorage.setItem(AUTH_ENTRY_KEY, normalized);
+  if (typeof window !== 'undefined') window.sessionStorage.setItem(`smart-auth-entry:${clientContextKey()}`, normalized);
 }
 
 export function clearAuthEntry() {
-  if (typeof window !== 'undefined') window.localStorage.removeItem(AUTH_ENTRY_KEY);
+  if (typeof window !== 'undefined') window.sessionStorage.removeItem(`smart-auth-entry:${clientContextKey()}`);
 }
 
 export function isDefaultAuthEntry(entry = getAuthEntry()) {
@@ -229,23 +236,23 @@ function isUserModelForEntry(userModel: string, entry: string) {
 }
 
 function entryTokenKey(entry: string) {
-  return `${AUTH_ENTRY_TOKEN_PREFIX}:${entry}`;
+  return authTokenStorageKey(entry);
 }
 
 function getStoredEntryToken(entry: string) {
   if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(entryTokenKey(entry));
+  return storedAuthToken(entry);
 }
 
 export function persistAuthToken(entry: string, token: string) {
   if (typeof window !== 'undefined') {
-    window.localStorage.setItem(entryTokenKey(getAuthEntryConfig(entry).entry), token);
+    window.sessionStorage.setItem(entryTokenKey(getAuthEntryConfig(entry).entry), token);
   }
 }
 
 export function clearAuthToken(entry = getAuthEntry()) {
   if (typeof window !== 'undefined') {
-    window.localStorage.removeItem(entryTokenKey(getAuthEntryConfig(entry).entry));
+    window.sessionStorage.removeItem(entryTokenKey(getAuthEntryConfig(entry).entry));
   }
 }
 
@@ -273,20 +280,27 @@ export function getAuthEntryMenus(entry = getAuthEntry()): RouteRecordStringComp
 }
 
 function currentLoginEntry() {
-  return getLoginEntryByPath(getCurrentClientPath()) || getDefaultAuthEntry().entry;
+  return getLoginEntryByPath(getCurrentClientPath()) || getAuthEntryByRoutePath(getCurrentClientPath()) || getDefaultAuthEntry().entry;
 }
 
 export namespace AuthApi {
-  export interface LoginParams { keep_login?: 0 | 1; password?: string; username?: string }
+  export interface LoginParams { keep_login?: 0 | 1; password?: string; tenant_code?: string; username?: string }
   export interface LoginResult { token: string; user: any; auth_user_model?: string }
+  export interface SocialOption { provider: string; product_type: string; label: string; icon: string }
+  export interface SocialAuthorizeResult { authorize_url: string; state: string; redirect_uri?: string }
   export interface StandardResponse<T = unknown> { path: string; info: string; code: number; data: T }
   export type RefreshTokenResult = StandardResponse<string>;
   export type UiMeta = AuthUiMeta;
 }
 
 function getAuthHeaders() {
-  const accessToken = useAccessStore().accessToken;
-  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+  const accessToken = useAccessStore().accessToken || getStoredEntryToken(getAuthEntry());
+  const headers: Record<string, string> = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+  if (typeof window !== 'undefined') {
+    const tenantCode = getAuthEntry() === 'platform' ? '' : currentTenantCode();
+    if (tenantCode) headers['X-Tenant-Code'] = tenantCode;
+  }
+  return headers;
 }
 
 export const coreAuthApiService = {
@@ -299,21 +313,53 @@ export const coreAuthApiService = {
   async login(data: AuthApi.LoginParams) {
     const entry = currentLoginEntry();
     const base = getAuthBase(entry);
+    const tenantCode = String((data as Record<string, any>).tenant_code || '').trim();
     const payload = await encryptPasswordFields(
       data as Record<string, any>,
       { password: getAuthPasswordPurpose('authLogin', entry) },
-      { parametersUrl: `${base}/password-crypto` },
+      { parametersUrl: `${base}/password-crypto${tenantCode ? `?tenant_code=${encodeURIComponent(tenantCode)}` : ''}` },
     );
     const result = await requestClient.post<AuthApi.LoginResult>(`${base}/login`, payload);
     setAuthEntry(entry);
     if (result?.token) persistAuthToken(entry, result.token);
     return result;
   },
-  logout() {
+  getSocialOptions(tenantCode = '') {
+    const query = tenantCode ? `?tenant_code=${encodeURIComponent(tenantCode)}` : '';
+    return requestClient.get<AuthApi.SocialOption[]>(`${getAuthBase('system')}/social-options${query}`);
+  },
+  getSocialAuthorize(provider: string, productType: string, redirect = '/system/social/callback', tenantCode = '') {
+    const params = new URLSearchParams({ provider, product_type: productType, redirect });
+    if (tenantCode) params.set('tenant_code', tenantCode);
+    return requestClient.get<AuthApi.SocialAuthorizeResult>(`${getAuthBase('system')}/social/authorize?${params.toString()}`);
+  },
+  getSocialBindAuthorize(provider: string, productType: string, redirect = '/system/recovery', userId = 0) {
+    const params = new URLSearchParams({ provider, product_type: productType, redirect });
+    if (userId > 0) params.set('user_id', String(userId));
+    return requestClient.get<AuthApi.SocialAuthorizeResult & { purpose?: string }>(`${getAuthBase('system')}/social/bind-authorize?${params.toString()}`);
+  },
+  socialLogin(data: { provider: string; product_type: string; code: string; state: string; redirect?: string }) {
+    return requestClient.post<AuthApi.LoginResult>(`${getAuthBase('system')}/social/login`, data);
+  },
+  socialBind(data: { provider: string; user_id?: number; product_type: string; code: string; state: string; redirect?: string }) {
+    return requestClient.post(`${getAuthBase('system')}/social/bind`, data);
+  },
+  async impersonate(credential: string) {
+    const entry = getAuthEntryConfig('system').entry;
+    const result = await requestClient.post<AuthApi.LoginResult>(`${getAuthBase(entry)}/impersonate`, { credential });
+    setAuthEntry(entry);
+    if (result?.token) persistAuthToken(entry, result.token);
+    return result;
+  },
+  async logout() {
     const entry = getAuthEntry();
     const base = getAuthBase(entry);
+    const result = await baseRequestClient.post<AuthApi.StandardResponse>(`${base}/logout`, undefined, { headers: getAuthHeaders() });
+    const response = (result as any)?.data?.code === undefined ? result : (result as any).data;
+    // HTTP 固定为 200，必须检查业务码；已失效会话可本地退出，撤销失败须保留重试机会。
+    if (![200, 401].includes(Number(response?.code))) throw new Error(response?.info || '退出登录失败');
     clearAuthToken(entry);
-    return baseRequestClient.post(`${base}/logout`, undefined, { headers: getAuthHeaders() });
+    return result;
   },
   refreshToken() {
     return baseRequestClient.post<AuthApi.RefreshTokenResult>(`${getAuthBase()}/refresh`, undefined, { headers: getAuthHeaders() });

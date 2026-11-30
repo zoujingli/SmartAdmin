@@ -14,6 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # 导出测试使用多数据库开发 PHP，交付基库由打包器独立审计。
+  SWOOLE_CLI_BIN: php
   TARGET_BRANCH: master
   SYNC_SOURCE_BEFORE: ${{ github.event.before }}
   SMART_ADMIN_REPO: zoujingli/SmartAdmin
@@ -72,7 +74,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo, pdo_mysql, redis, zlib, bcmath, openssl, zip, opcache
+          extensions: mbstring, pdo, pdo_mysql, pdo_sqlite, swoole-6.2.3, redis, zlib, bcmath, openssl, zip, opcache
           tools: composer:v2
           coverage: none
 
@@ -94,7 +96,7 @@ jobs:
         run: |
           composer validate --strict
           composer install --no-interaction --prefer-dist --optimize-autoloader
-          chmod +x "$GITHUB_WORKSPACE/bin/smart.php" "$GITHUB_WORKSPACE/bin/swoole-linux-x64"
+          chmod +x "$GITHUB_WORKSPACE/bin/smart.php"
           "$GITHUB_WORKSPACE/bin/smart.php" runtime vendor/bin/phpunit
           "$GITHUB_WORKSPACE/bin/smart.php" runtime vendor/bin/phpstan analyse --memory-limit=1G
 

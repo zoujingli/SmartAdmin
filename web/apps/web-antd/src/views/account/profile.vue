@@ -147,10 +147,12 @@ async function handleChangePassword() {
       old_password: pwdForm.old_password,
       new_password: pwdForm.new_password,
     });
-    message.success('密码已修改');
+    message.success('密码已修改，请重新登录');
     pwdForm.old_password = '';
     pwdForm.new_password = '';
     pwdForm.confirm = '';
+    // 后端修改密码后会立即撤销当前会话；主动回到当前认证入口，避免用户继续操作失效页面。
+    await authStore.logout();
   } finally {
     passwordSaving.value = false;
   }

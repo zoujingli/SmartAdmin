@@ -19,7 +19,7 @@ interface BasicUserInfo {
    */
   tenant_id?: number;
   /**
-   * SaaS 子超管标识，平台超级管理员仍由权限码 * 表示
+   * 业务超级管理员标识，平台超级管理员仍由权限码 * 表示
    */
   super?: number;
   /**

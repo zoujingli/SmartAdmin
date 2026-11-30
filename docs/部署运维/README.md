@@ -37,11 +37,10 @@ SmartAdmin 运维关注五件事：
 
 | 命令类型 | 使用环境 | 说明 |
 |----------|----------|------|
-| 开发启动 | 源码本地 | `./bin/smart.php` 默认进入 watch，只用于开发调试。 |
 | 生产启动 | 源码部署或发布二进制 | 必须显式 `start`，并由 systemd、Supervisor 或容器编排托管。 |
 | 迁移建表 | 源码开发/CI | `migrate`、fresh、rollback、seed 只作为开发期入口，正式 Phar/SFX 不注册。 |
-| 插件管理 | 源码/CI | `xadmin:plugin:*` 只用于 ZIP 打包、安装、备份、移除和恢复；生产二进制不支持动态插件管理。 |
-| 发布安装 | 生产/预发 | 使用 `xadmin:release:install` 或 `xadmin:release:restore --install`，先 dry-run 再正式执行。 |
+| 插件管理 | 源码/CI | `smart:plugin:*` 只用于 ZIP 打包、安装、备份、移除和恢复；生产二进制不支持动态插件管理。 |
+| 发布安装 | 生产/预发 | 使用 `smart:release:install` 或 `smart:release:restore --install`，先 dry-run 再正式执行。 |
 | 前端构建 | 源码/CI | 插件页面变化后执行 `composer web:build`；发布包只复用已有 `web/dist`。 |
 
 ## 运行架构
@@ -87,8 +86,8 @@ composer docs:check
 
 以下操作需要额外确认和备份：
 
-- `xadmin:release:restore --install --force`
-- `xadmin:release:restore --with-data`
+- `smart:release:restore --install --force`
+- `smart:release:restore --with-data`
 - 清空日志、彻底删除数据。
 - 修改上传通道密钥或默认驱动。
 - 修改租户状态或彻底删除租户。
@@ -101,6 +100,6 @@ composer docs:check
 3. 看后端 `runtime/logger`。
 4. 看操作日志和请求日志。
 5. 看数据库、Redis、对象存储连接。
-6. 看最近发布、配置、菜单/节点同步和缓存清理记录。
+6. 看最近发布、配置、清单变更、鉴权节点注册和缓存清理记录。
 
 最后更新：2026-05-29

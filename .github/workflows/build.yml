@@ -2,7 +2,11 @@ name: Build
 
 on:
   push:
-  pull_request:
+    branches:
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
 
 jobs:
   build:
@@ -20,7 +24,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo, pdo_mysql, redis, zlib, bcmath, openssl, opcache
+          extensions: mbstring, pdo, pdo_mysql, swoole-6.2.3, redis, zlib, bcmath, openssl, opcache
           tools: composer:v2
           coverage: none
 
@@ -55,8 +59,8 @@ jobs:
         working-directory: web
         run: pnpm -F @vben/web-antd run build
 
-      - name: Enable bundled Swoole runtime
-        run: chmod +x bin/smart.php bin/swoole-linux-x64
+      - name: Enable source entrypoint
+        run: chmod +x bin/smart.php
 
       - name: Hyperf command smoke test
         run: ./bin/smart.php list

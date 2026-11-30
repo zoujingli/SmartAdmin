@@ -9,12 +9,14 @@ USER="root"
 PASS="PASSWORD"
 SERVER="10.10.10.1"
 
-LOCAL_FILE="../system-linux-x64"
-REMOTE_TEMP="/tmp/system-linux-x64"
-REMOTE_FILE="/www/1panel/apps/smart/system-linux-x64"
-CONTAINER_PATH="/app/system-linux-x64"
+LOCAL_FILE="../smart-linux-x64"
+REMOTE_TEMP="/tmp/smart-linux-x64"
+REMOTE_FILE="/www/1panel/apps/smart/smart-linux-x64"
+CONTAINER_PATH="/app/smart-linux-x64"
 CONTAINER_NAME="smart-server"
 HEALTH_URL="https://example.com/"
+# 公共主域名的业务探针必须显式指定客户，替换为部署环境中可用的客户编码。
+HEALTH_TENANT_CODE="${HEALTH_TENANT_CODE:-demo}"
 
 SSH_OPTS=(
     -o StrictHostKeyChecking=accept-new
@@ -87,6 +89,30 @@ apply_report="/tmp/smartadmin-release-\$timestamp-apply.json"
 verify_report="/tmp/smartadmin-release-\$timestamp-verify.json"
 migration_report="/tmp/smartadmin-release-\$timestamp-project-migration.json"
 closure_report="/tmp/smartadmin-release-\$timestamp-project-closure.json"
+database_upgrade_started=0
+rollback_done=0
+
+rollback_binary() {
+    if [ "\$rollback_done" -eq 1 ]; then
+        return 0
+    fi
+    rollback_done=1
+    echo "发布启动或预检失败，恢复旧二进制" >&2
+    docker stop "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    install -m 0755 "\$binary_backup" "$REMOTE_FILE"
+    docker start "$CONTAINER_NAME" >/dev/null
+    docker exec "$CONTAINER_NAME" sh -lc "rm -rf '${CONTAINER_PATH%/*}/runtime/container'" || true
+    docker restart "$CONTAINER_NAME" >/dev/null
+}
+
+on_exit() {
+    status=\$?
+    if [ "\$status" -ne 0 ] && [ "\$database_upgrade_started" -eq 0 ]; then
+        rollback_binary || true
+    fi
+    exit "\$status"
+}
+trap on_exit EXIT
 
 [ -f "$REMOTE_TEMP" ] || { echo "远端临时文件不存在: $REMOTE_TEMP" >&2; exit 1; }
 actual_sha="\$(sha256sum "$REMOTE_TEMP" | awk '{print \$1}')"
@@ -100,19 +126,16 @@ docker exec "$CONTAINER_NAME" sh -lc "rm -rf '${CONTAINER_PATH%/*}/runtime/conta
 docker restart "$CONTAINER_NAME" >/dev/null
 sleep 2
 
-if ! docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" --self xadmin:release:restore --install --dry-run --json >"\$preflight_report" 2>&1; then
+if ! docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" smart:release:restore --install --dry-run --json >"\$preflight_report" 2>&1; then
     cat "\$preflight_report" >&2
-    docker stop "$CONTAINER_NAME" >/dev/null 2>&1 || true
-    install -m 0755 "\$binary_backup" "$REMOTE_FILE"
-    docker start "$CONTAINER_NAME" >/dev/null
-    docker exec "$CONTAINER_NAME" sh -lc "rm -rf '${CONTAINER_PATH%/*}/runtime/container'"
-    docker restart "$CONTAINER_NAME" >/dev/null
+    rollback_binary
     echo "发布预检失败，数据库尚未写入，已恢复旧二进制" >&2
     exit 1
 fi
 cat "\$preflight_report"
 
-if ! docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" --self xadmin:release:restore --install --force --json >"\$apply_report" 2>&1; then
+database_upgrade_started=1
+if ! docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" smart:release:restore --install --force --json >"\$apply_report" 2>&1; then
     cat "\$apply_report" >&2
     echo "数据库升级已经开始，不自动回滚；请使用发布报告中的全量备份处理" >&2
     exit 1
@@ -120,13 +143,13 @@ fi
 cat "\$apply_report"
 grep -q '"pre_upgrade_backup": {' "\$apply_report" || { echo "发布报告缺少升级前全量备份" >&2; exit 1; }
 
-docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" --self xadmin:website:publish
+docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" smart:website:publish
 docker restart "$CONTAINER_NAME" >/dev/null
 sleep 3
 
-docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" --self xadmin:release:restore --install --dry-run --json >"\$verify_report"
-docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" --self xadmin:project:task-acceptance:migrate --all-tenants --dry-run --json >"\$migration_report"
-docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" --self xadmin:project:task-closure:repair --dry-run --limit=1000 --json >"\$closure_report"
+docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" smart:release:restore --install --dry-run --json >"\$verify_report"
+docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" smart:project:task-acceptance:migrate --all-tenants --dry-run --json >"\$migration_report"
+docker exec "$CONTAINER_NAME" "$CONTAINER_PATH" smart:project:task-closure:repair --dry-run --limit=1000 --json >"\$closure_report"
 cat "\$verify_report"
 cat "\$migration_report"
 cat "\$closure_report"
@@ -151,9 +174,10 @@ EOF_REMOTE
 
 health_check() {
     local api_body
+    local tenant_header=(-H "X-Tenant-Code: $HEALTH_TENANT_CODE")
     curl -kfsS --max-time 15 "$HEALTH_URL" >/dev/null
     curl -kfsS --max-time 15 "${HEALTH_URL%/}/project/login" >/dev/null
-    api_body="$(curl -kfsS --max-time 15 "${HEALTH_URL%/}/system/user/index")"
+    api_body="$(curl -kfsS --max-time 15 "${tenant_header[@]}" "${HEALTH_URL%/}/system/user/index")"
     printf '%s' "$api_body" | grep -Eq '"code"[[:space:]]*:[[:space:]]*401'
 }
 

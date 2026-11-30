@@ -2,17 +2,16 @@ import type { RouteRecordStringComponent } from '@vben/types';
 
 const menus: RouteRecordStringComponent[] = [];
 
-/**
- * System 是默认后台认证入口，但入口定义由插件提供，web 壳只负责扫描和消费。
- */
+/** 系统端是默认认证入口；客户由域名、路径或 X-Tenant-Code 解析。 */
 export default {
   authBase: '/system/auth',
   default: true,
   entry: 'system',
-  homePath: '/dashboard/workspace',
+  fileListPath: '/system/file/index',
+  homePath: '/system/recovery',
   loginPath: '/system/login',
   menus,
-  name: '系统后台',
+  name: '系统管理',
   passwordPurposes: {
     authChangeNew: 'system.auth.password.new_password',
     authChangeOld: 'system.auth.password.old_password',
@@ -21,9 +20,9 @@ export default {
     userReset: 'system.user.reset_password.password',
     userUpdate: 'system.user.update.password',
   },
-  permissionPrefixes: ['system.', 'dashboard.'],
-  profilePath: '/account/profile',
-  routePrefixes: ['/dashboard', '/system', '/account/profile'],
+  permissionPrefixes: ['system.', 'project.', 'smart.'],
+  profilePath: '/system/profile',
+  routePrefixes: ['/system', '/project', '/smart', '/agent'],
   userModel: 'System\\Model\\SystemUser',
   userModelIncludes: ['SystemUser'],
 };

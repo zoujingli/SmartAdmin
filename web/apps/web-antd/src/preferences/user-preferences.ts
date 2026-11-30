@@ -13,13 +13,17 @@ import {
   updatePreferences,
 } from '@vben/preferences';
 import { SUPPORT_LANGUAGES } from '@vben/constants';
-import { diff } from '@vben/utils';
+import { useTimezoneStore } from '@vben/stores';
 
 import { coreAuthApiService } from '#/api';
 
 interface PreferenceSchema {
   [key: string]: PreferenceSchema | true;
 }
+
+type PersistableUiPreferences = DeepPartial<Preferences> & {
+  timezone?: string;
+};
 
 interface RuntimeUiMetaState {
   appDescription: string;
@@ -48,6 +52,7 @@ const PERSISTABLE_UI_PREFERENCE_SCHEMA = {
     locale: true,
     dynamicTitle: true,
     layout: true,
+    authPageLayout: true,
     colorGrayMode: true,
     colorWeakMode: true,
     contentCompact: true,
@@ -195,14 +200,14 @@ function sanitizeBySchema(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-function sanitizeUiPreferences(value: unknown): DeepPartial<Preferences> {
+function sanitizeUiPreferences(value: unknown): PersistableUiPreferences {
   const initialPreferences = preferencesManager.getInitialPreferences();
 
   const sanitized = (sanitizeBySchema(
     value,
     initialPreferences,
     PERSISTABLE_UI_PREFERENCE_SCHEMA,
-  ) ?? {}) as DeepPartial<Preferences>;
+  ) ?? {}) as PersistableUiPreferences;
 
   // locale 会影响语言包动态加载，保存和回放时必须限定在已注册语言内。
   if (
@@ -212,12 +217,22 @@ function sanitizeUiPreferences(value: unknown): DeepPartial<Preferences> {
     delete sanitized.app.locale;
   }
 
+  // Intl 在运行环境中校验 IANA 时区，避免非法账号数据进入 Day.js 时区设置。
+  if (isPlainObject(value) && typeof value.timezone === 'string') {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: value.timezone });
+      sanitized.timezone = value.timezone;
+    } catch {
+      // 无效时区按未配置处理，登录后保留当前浏览器时区。
+    }
+  }
+
   return sanitized;
 }
 
 function extractSavedUiPreferences(
   userInfo: null | UserInfo,
-): DeepPartial<Preferences> {
+): PersistableUiPreferences {
   const extra = userInfo?.profile?.extra;
   if (!isPlainObject(extra)) {
     return {};
@@ -226,16 +241,9 @@ function extractSavedUiPreferences(
   return sanitizeUiPreferences(extra.ui_preferences);
 }
 
-function buildPersistableUiPreferencesPayload(): DeepPartial<Preferences> {
-  const initialPreferences = sanitizeUiPreferences(
-    preferencesManager.getInitialPreferences(),
-  );
-  const currentPreferences = sanitizeUiPreferences(preferences);
-
-  return (diff(
-    initialPreferences as Record<string, unknown>,
-    currentPreferences as Record<string, unknown>,
-  ) ?? {}) as DeepPartial<Preferences>;
+function buildPersistableUiPreferencesPayload(timezone: string): PersistableUiPreferences {
+  // 保存完整个人白名单；内置默认值也可能覆盖客户配置，不能按内置值做差异后丢弃。
+  return sanitizeUiPreferences({ ...preferences, timezone });
 }
 
 function normalizeMetaText(value: unknown): string {
@@ -255,11 +263,15 @@ function applyUiMetaPreferences(uiMeta: null | undefined | AuthApi.UiMeta) {
   runtimeUiMetaState.loginTitle = normalizeMetaText(uiMeta.login_title);
 
   const copyrightEnable = uiMeta.copyright?.enable ?? true;
+  const serverPreferences = sanitizeUiPreferences(uiMeta.ui_preferences);
   const payload: DeepPartial<Preferences> = {
+    ...serverPreferences,
     app: {
+      ...serverPreferences.app,
       name: uiMeta.app_name || preferences.app.name,
     },
     copyright: {
+      ...serverPreferences.copyright,
       companyName: uiMeta.copyright?.companyName || '',
       companySiteLink: uiMeta.copyright?.companySiteLink || '',
       date: uiMeta.copyright?.date || '',
@@ -268,8 +280,9 @@ function applyUiMetaPreferences(uiMeta: null | undefined | AuthApi.UiMeta) {
       icpLink: uiMeta.copyright?.icpLink || '',
     },
     footer: {
-      // 认证入口元信息中的版权开关是全局展示开关；同步页脚可见性，避免主后台启用版权但页脚默认隐藏。
-      enable: copyrightEnable,
+      ...serverPreferences.footer,
+      // 登录版权与后台页脚分别配置；仅未提供页脚配置的旧响应沿用版权开关。
+      enable: serverPreferences.footer?.enable ?? copyrightEnable,
     },
     logo: {
       source: uiMeta.logo_url || preferencesManager.getInitialPreferences().logo.source,
@@ -296,9 +309,17 @@ async function applySavedUiPreferences(userInfo: null | UserInfo) {
     return savedPreferences;
   }
 
-  updatePreferences(savedPreferences);
+  const { timezone, ...savedLayoutPreferences } = savedPreferences;
+  if (Object.keys(savedLayoutPreferences).length > 0) {
+    updatePreferences(savedLayoutPreferences);
+  }
 
-  const locale = savedPreferences.app?.locale;
+  // 账号已有时区时覆盖本机值；旧账号缺少该字段时保留本机时区。
+  if (timezone) {
+    await useTimezoneStore().setTimezone(timezone);
+  }
+
+  const locale = savedLayoutPreferences.app?.locale;
   if (locale) {
     await loadLocaleMessages(locale as SupportedLanguagesType);
   }

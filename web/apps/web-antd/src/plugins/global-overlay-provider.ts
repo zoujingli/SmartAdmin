@@ -1,12 +1,17 @@
-import type { Component } from 'vue';
+import { defineComponent, h, type Component } from 'vue';
 
-let globalOverlay: Component | null = null;
+const overlays = new Map<string, Component>();
 
-/** 插件可以注册一个全局浮层，公共壳只负责渲染，不直接依赖业务插件。 */
-export function configureGlobalOverlay(component: Component | null) {
-  globalOverlay = component;
+/** 插件按稳定标识注册浮层，避免后加载的任务弹窗覆盖身份提示。 */
+export function configureGlobalOverlay(component: Component | null, key = 'default') {
+  if (component) overlays.set(key, component);
+  else overlays.delete(key);
 }
 
 export function getGlobalOverlay(): Component | null {
-  return globalOverlay;
+  if (!overlays.size) return null;
+  return defineComponent({
+    name: 'PluginGlobalOverlays',
+    setup: () => () => [...overlays].map(([key, component]) => h(component, { key })),
+  });
 }

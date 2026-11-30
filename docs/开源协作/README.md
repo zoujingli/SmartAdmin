@@ -18,7 +18,6 @@ SmartAdmin 的开源协作围绕三个目标：
 | 会员授权插件 | 文档站可公开展示接口与使用说明，但源码、ZIP 和安装使用需会员授权或内部交付 | Issue 和文档建议可公开提交，源码改动在授权交付链路处理 |
 | 私有交付插件 | 客户专有能力或内部商业模块 | 不进入公开仓和公开 Release；如需同步文档，应避免泄露客户数据、密钥和专有流程 |
 
-文档中出现 Website、Smart、Project、Asset、Points、WechatService 等“会员授权”能力时，只代表能力说明和接口合同可见，不代表公开开源版已经包含对应源码或可安装 ZIP。
 
 ## 协作入口
 
@@ -58,7 +57,7 @@ SmartAdmin 的开源协作围绕三个目标：
 维护者会优先看：
 
 - 改动是否属于项目通用能力。
-- 是否遵守 Controller、Service、Mapper、Model 分层。
+- 是否遵守 Controller、Service、Model 三层，并把 Mapper 只作为 Service 的数据访问。
 - 是否覆盖权限、数据范围、租户隔离和日志审计。
 - 是否同步前端 API、页面、按钮权限和路由。
 - 是否更新 docs。

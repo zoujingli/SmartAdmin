@@ -53,6 +53,11 @@ interface AuthenticationProps {
   showRememberMe?: boolean;
 
   /**
+   * @zh_CN 是否显示登录字段标签；开启后使用垂直表单布局
+   */
+  showFieldLabels?: boolean;
+
+  /**
    * @zh_CN 是否显示第三方登录
    */
   showThirdPartyLogin?: boolean;

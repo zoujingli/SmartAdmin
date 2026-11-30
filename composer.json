@@ -34,17 +34,17 @@
     "ext-zlib": "*",
     "zoujingli/smart-admin-builder": "^1.0",
     "zoujingli/smart-admin-library": "^1.0",
-    "zoujingli/smart-plugin-system": "^1.0",
-    "zoujingli/smart-plugin-wechat-client": "^1.0"
+    "zoujingli/smart-plugin-platform": "^1.0",
+    "zoujingli/smart-plugin-system": "^1.0"
   },
   "repositories": [
     {
       "type": "path",
-      "url": "plugin/System"
+      "url": "plugin/Platform"
     },
     {
       "type": "path",
-      "url": "plugin/WechatClient"
+      "url": "plugin/System"
     }
   ],
   "require-dev": {
@@ -58,7 +58,7 @@
     "ext-pdo": "Required for MySQL Client.",
     "ext-pdo_mysql": "Required when DB_DRIVER=mysql and the bundled Swoole runtime is not used.",
     "ext-pdo_sqlite": "Required for the default SQLite experience when the bundled Swoole runtime is not used.",
-    "ext-sqlite3": "Required for the default SQLite experience when the bundled Swoole runtime is not used.",
+    "ext-pdo_pgsql": "Required when DB_DRIVER=pgsql for release install restore.",
     "ext-json": "Required for JSON support.",
     "ext-redis": "Required for Redis Client.",
     "ext-swoole": "Recommended for coroutine support."
@@ -80,52 +80,74 @@
     "test": "./bin/smart.php runtime vendor/bin/phpunit",
     "web:build": "cd web && pnpm -F @vben/web-antd run typecheck && pnpm -F @vben/web-antd run build",
     "docs:serve": "@php -S 127.0.0.1:18100 -t docs",
-    "docs:check": "./bin/smart.php xadmin:docs:check",
-    "release:backup": "@php .php-sfx-packer.php snapshot-isolated .",
-    "release:restore:dry-run": "./bin/smart.php xadmin:release:restore --install --dry-run --json",
+    "docs:check": "./bin/smart.php smart:docs:check",
+    "release:backup": [
+      "Composer\\Config::disableProcessTimeout",
+      "./bin/smart.php smart:build:release snapshot-isolated ."
+    ],
+    "release:restore:dry-run": "./bin/smart.php smart:release:restore --install --dry-run --json",
     "release:snapshot": "@composer release:backup",
     "release:check": [
+      "./bin/smart.php smart:package:check",
       "@composer analyse",
       "@composer test",
       "@composer web:build",
+      "@composer docs:check",
+      "@composer build:snapshot",
+      "./bin/smart.php smart:node:sync --dry-run --json --exit-code"
+    ],
+    "release:check:isolated": [
+      "Composer\\Config::disableProcessTimeout",
+      "./bin/smart.php smart:package:check",
+      "@composer analyse",
+      "@composer test",
+      "@composer web:build",
+      "@composer docs:check",
       "@composer release:snapshot",
-      "./bin/smart.php xadmin:menu:sync --dry-run --json",
-      "./bin/smart.php xadmin:node:sync --dry-run --json"
+      "./bin/smart.php smart:node:sync --dry-run --json --exit-code"
     ],
     "post-autoload-dump": [
       "rm -rf runtime/container",
       "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
     ],
     "sync": [
-      "./bin/smart.php xadmin:build:model",
-      "./bin/smart.php xadmin:build:struct",
+      "./bin/smart.php smart:package:check",
+      "./bin/smart.php smart:build:model",
+      "./bin/smart.php smart:build:struct",
       "./bin/smart.php runtime vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php",
       "./bin/smart.php runtime vendor/bin/phpstan analyse plugin config tests --level=0 --memory-limit=1G"
     ],
     "build:web": "@composer web:build",
     "build:sync": [
-      "./bin/smart.php xadmin:menu:sync --details",
-      "./bin/smart.php xadmin:node:sync --details",
+      "./bin/smart.php smart:node:sync --details",
       "export COMPOSER_ALLOW_SUPERUSER=1 && ./bin/smart.php composer sync"
     ],
-    "build:clean": "rm -f system.bin build/system build/system-linux-x64 build/system-linux-a64 build/system-macos-a64 build/upgrade/system build/upgrade/system-linux-x64 build/upgrade/system-linux-a64 build/upgrade/system-macos-a64 build/.env build/.env.example build/.DS_Store && rm -rf build/public build/runtime runtime/container storage/extra/release",
+    "build:clean": "rm -f system.bin build/smart-linux-x64 build/smart-linux-a64 build/smart-macos-a64 build/upgrade/smart-linux-x64 build/upgrade/smart-linux-a64 build/upgrade/smart-macos-a64 build/.env build/.env.example build/.DS_Store && rm -rf build/public build/runtime runtime/container storage/extra/release",
     "build:install-prod": "export COMPOSER_ALLOW_SUPERUSER=1 && ./bin/smart.php composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --prefer-dist --no-progress",
-    "build:snapshot": "@php .php-sfx-packer.php snapshot .",
-    "build:precompile": "@php .php-sfx-packer.php precompile .",
+    "build:snapshot": [
+      "Composer\\Config::disableProcessTimeout",
+      "./bin/smart.php smart:build:release snapshot ."
+    ],
+    "build:precompile": [
+      "Composer\\Config::disableProcessTimeout",
+      "./bin/smart.php smart:build:release precompile ."
+    ],
     "build:phar": [
       "rm -f system.bin",
-      "APP_ENV=prod SCAN_CACHEABLE=true ./bin/smart.php runtime -d phar.readonly=Off -d opcache.enable=0 ./bin/hyperf.php xadmin:build:phar --mount=.env --name=system.bin --phar-version=2.0.0",
-      "@php .php-sfx-packer.php pack system.bin build/system"
+      "APP_ENV=prod SCAN_CACHEABLE=true ./bin/smart.php runtime -d phar.readonly=Off -d opcache.enable=0 ./bin/hyperf.php smart:build:phar --name=system.bin --phar-version=2.0.0"
     ],
-    "build:audit": "@php .php-sfx-packer.php audit build/system",
+    "build:audit": "./bin/smart.php smart:build:release audit build/smart-linux-x64",
     "build:cleanup": "rm -f system.bin",
     "build:restore-dev": "export COMPOSER_ALLOW_SUPERUSER=1 && ./bin/smart.php composer install --optimize-autoloader --no-interaction --prefer-dist --no-progress",
-    "build": "@php .php-sfx-packer.php build",
+    "build": [
+      "Composer\\Config::disableProcessTimeout",
+      "./bin/smart.php smart:build:release build ."
+    ],
     "setup": [
       "./bin/smart.php sqlite",
       "./bin/smart.php migrate",
-      "./bin/smart.php xadmin:menu:sync --details",
-      "./bin/smart.php xadmin:node:sync --details"
+      "./bin/smart.php db:seed --path=plugin/Platform/stc/seeders --force",
+      "./bin/smart.php smart:node:sync --details"
     ],
     "watch": [
       "Composer\\Config::disableProcessTimeout",

@@ -58,8 +58,8 @@ function updateCSSVariables(preferences: Preferences) {
     Reflect.has(theme, 'colorSuccess') ||
     Reflect.has(theme, 'colorWarning')
   ) {
-    // preferences.theme.colorPrimary = builtinTypeColorPrimary || colorPrimary;
-    updateMainColorVariables(preferences);
+    // 默认配置可能由另一种显示模式保存，运行期始终按当前模式解析内置主色。
+    updateMainColorVariables(preferences, builtinTypeColorPrimary);
   }
 
   // 更新圆角
@@ -84,8 +84,12 @@ function updateCSSVariables(preferences: Preferences) {
 /**
  * 更新主要的 CSS 变量
  * @param  preference - 当前偏好设置对象，它的颜色值将被转换成 HSL 格式并设置为 CSS 变量。
+ * @param builtinColorPrimary - 当前显示模式对应的内置主色；自定义主题使用偏好中保存的色值。
  */
-function updateMainColorVariables(preference: Preferences) {
+function updateMainColorVariables(
+  preference: Preferences,
+  builtinColorPrimary?: string,
+) {
   if (!preference.theme) {
     return;
   }
@@ -93,7 +97,7 @@ function updateMainColorVariables(preference: Preferences) {
     preference.theme;
 
   const colorVariables = generatorColorVariables([
-    { color: colorPrimary, name: 'primary' },
+    { color: builtinColorPrimary || colorPrimary, name: 'primary' },
     { alias: 'warning', color: colorWarning, name: 'yellow' },
     { alias: 'success', color: colorSuccess, name: 'green' },
     { alias: 'destructive', color: colorDestructive, name: 'red' },

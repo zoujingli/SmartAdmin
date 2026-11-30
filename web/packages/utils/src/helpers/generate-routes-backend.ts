@@ -73,7 +73,10 @@ function convertRoutes(
     }
 
     // layout转换
-    if (component && layoutMap[component]) {
+    if (component === 'BasicLayout' && route.meta?.typeCode === 'D' && !route.meta.noBasicLayout) {
+      // 目录由根布局承载；任意层级目录只传递 RouterView，避免重复侧栏、页签和页脚。
+      delete route.component;
+    } else if (component && layoutMap[component]) {
       route.component = layoutMap[component];
       // 页面组件转换
     } else if (component) {

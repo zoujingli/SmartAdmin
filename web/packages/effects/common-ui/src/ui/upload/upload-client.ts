@@ -48,9 +48,11 @@ class DirectTransportError extends Error {
 
 let uploadRuntimeCache: null | UploadRuntimeConfig = null;
 let uploadEndpoints: null | UploadEndpointConfig = null;
+let uploadRequestHeaders: (() => Record<string, string>) | undefined;
 
-export function configureUploadEndpoints(config: UploadEndpointConfig) {
+export function configureUploadEndpoints(config: UploadEndpointConfig, headers?: () => Record<string, string>) {
   uploadEndpoints = { ...config };
+  uploadRequestHeaders = headers;
   resetUploadRuntimeConfig();
 }
 
@@ -66,6 +68,8 @@ function uploadEndpoint(key: keyof UploadEndpointConfig): string {
 function buildRequestHeaders() {
   const accessStore = useAccessStore();
   const headers: HeadersInit = {
+    // 客户上下文由宿主提供；公共上传组件不引用业务插件或猜测客户。
+    ...uploadRequestHeaders?.(),
     Accept: 'application/json',
     'Accept-Language': preferences.app.locale,
   };

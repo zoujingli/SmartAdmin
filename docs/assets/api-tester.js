@@ -4,8 +4,8 @@
   var DEFAULT_STATE = {
     baseUrl: "",
     token: "",
-    username: "admin",
-    password: "admin",
+    username: "",
+    password: "",
     passwordTransport: "server-rsa",
     rememberCredential: true,
     updatedAt: "",
@@ -61,28 +61,35 @@
   }
 
   function inferAuthEntry(path) {
-    return "system";
+    return /^\/platform(?:\/|$)/.test(cleanPath(path)) ? "platform" : "system";
   }
 
   function resolveAuthEntry(controls, path) {
     var selected = controls && controls.authEntry ? controls.authEntry.value : "auto";
-    if (selected === "system") {
+    if (selected === "platform" || selected === "system") {
       return selected;
     }
     return inferAuthEntry(path);
   }
 
   function authEntryLabel(entry) {
-    return "System 后台入口";
+    return entry === "platform" ? "Platform 控制端入口" : "System 客户端入口";
   }
 
   function authRoutes(entry) {
-    return {
-      login: "/system/auth/login",
-      logout: "/system/auth/logout",
-      password: "/system/auth/password",
-      passwordCrypto: "/system/auth/password-crypto",
-    };
+    return entry === "platform"
+      ? {
+        login: "/platform/auth/login",
+        logout: "/platform/auth/logout",
+        password: "/platform/auth/password",
+        passwordCrypto: "/platform/auth/password-crypto",
+      }
+      : {
+        login: "/system/auth/login",
+        logout: "/system/auth/logout",
+        password: "/system/auth/password",
+        passwordCrypto: "/system/auth/password-crypto",
+      };
   }
 
   function storageGet(key, fallback) {
@@ -282,7 +289,8 @@
     var select = document.createElement("select");
     var options = [
       ["auto", "自动识别入口"],
-      ["system", "System 后台"],
+      ["platform", "Platform 控制端"],
+      ["system", "System 客户端"],
     ];
 
     options.forEach(function (item) {
@@ -515,12 +523,12 @@
 
   function isLoginPath(path) {
     var pathOnly = cleanPath(path);
-    return pathOnly === authRoutes("system").login || pathOnly === authRoutes("system").login;
+    return pathOnly === authRoutes("system").login || pathOnly === authRoutes("platform").login;
   }
 
   function isLogoutPath(path) {
     var pathOnly = cleanPath(path);
-    return pathOnly === authRoutes("system").logout || pathOnly === authRoutes("system").logout;
+    return pathOnly === authRoutes("system").logout || pathOnly === authRoutes("platform").logout;
   }
 
   function isUnauthorized(result) {
@@ -577,7 +585,7 @@
     var url = buildUrl(controls.base.value.trim(), authRoutes(entry).passwordCrypto, { count: count });
     var response = await fetch(url, {
       method: "GET",
-      headers: { "Accept": "application/json" },
+      headers: Object.assign({ "Accept": "application/json" }, safeJson(controls.headers.value, {})),
     });
     var text = await response.text();
     var parsed = parseResponseJson(text);
@@ -625,20 +633,20 @@
       fields.password = PASSWORD_PURPOSES.login;
       return fields;
     }
-    if (pathOnly === authRoutes("system").password || pathOnly === authRoutes("system").password) {
+    if (pathOnly === authRoutes("system").password || pathOnly === authRoutes("platform").password) {
       fields.old_password = PASSWORD_PURPOSES.changeOld;
       fields.new_password = PASSWORD_PURPOSES.changeNew;
       return fields;
     }
-    if (/\/system\/user\/create$/.test(pathOnly) && Object.prototype.hasOwnProperty.call(body, "password")) {
+    if (/\/(?:system|platform)\/user\/create$/.test(pathOnly) && Object.prototype.hasOwnProperty.call(body, "password")) {
       fields.password = PASSWORD_PURPOSES.userCreate;
       return fields;
     }
-    if (/\/system\/user\/update\/[^/]+$/.test(pathOnly) && Object.prototype.hasOwnProperty.call(body, "password")) {
+    if (/\/(?:system|platform)\/user\/update\/[^/]+$/.test(pathOnly) && Object.prototype.hasOwnProperty.call(body, "password")) {
       fields.password = PASSWORD_PURPOSES.userUpdate;
       return fields;
     }
-    if (/\/system\/user\/reset-password\/[^/]+$/.test(pathOnly)) {
+    if (/\/(?:system|platform)\/user\/reset-password\/[^/]+$/.test(pathOnly)) {
       fields.password = PASSWORD_PURPOSES.userReset;
       return fields;
     }
@@ -648,6 +656,9 @@
 
   async function encryptPasswordFieldsForRequest(controls, path, body) {
     var purposes = passwordPurposeMap(path, body);
+    if (inferAuthEntry(path) === "platform") {
+      Object.keys(purposes).forEach(function (field) { purposes[field] = purposes[field].replace(/^system\./, "platform."); });
+    }
     var fields = Object.keys(purposes).filter(function (field) {
       return typeof body[field] === "string";
     });
@@ -691,10 +702,10 @@
     var pathOnly = cleanPath(controls.path.value);
     var isPasswordPath = isLoginPath(pathOnly)
       || pathOnly === authRoutes("system").password
-      || pathOnly === authRoutes("system").password
-      || /\/system\/user\/create$/.test(pathOnly)
-      || /\/system\/user\/update\/[^/]+$/.test(pathOnly)
-      || /\/system\/user\/reset-password\/[^/]+$/.test(pathOnly);
+      || pathOnly === authRoutes("platform").password
+      || /\/(?:system|platform)\/user\/create$/.test(pathOnly)
+      || /\/(?:system|platform)\/user\/update\/[^/]+$/.test(pathOnly)
+      || /\/(?:system|platform)\/user\/reset-password\/[^/]+$/.test(pathOnly);
     if (!isPasswordPath) {
       return bodyText;
     }
@@ -737,7 +748,7 @@
     var startedAt = performance.now();
     var response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: Object.assign({ "Content-Type": "application/json" }, safeJson(controls.headers.value, {})),
       body: JSON.stringify(loginBody),
     });
     var elapsed = Math.round(performance.now() - startedAt);
@@ -934,9 +945,9 @@
     var row2 = createNode("div", "api-tester__row api-tester__row--three");
     var row3 = createNode("div", "api-tester__row api-tester__row--three");
     var row4 = createNode("div", "api-tester__row");
-    var credentialHint = createNode("div", "api-tester__credential-hint", "调试器使用 /system/auth/password-crypto 获取密码加密参数；缓存使用 AES-GCM 加密，但不抵御同源 XSS。");
+    var credentialHint = createNode("div", "api-tester__credential-hint", "调试器会按登录入口选择密码加密参数：Platform 使用 /platform/auth/password-crypto，System 使用 /system/auth/password-crypto；缓存使用 AES-GCM 加密，但不抵御同源 XSS。");
     var bodyUsername = config.body && typeof config.body === "object" && typeof config.body.username === "string" ? config.body.username : "";
-    var defaultUsername = "admin";
+    var defaultUsername = "";
     var initialUsername = bodyUsername && secureState.username === DEFAULT_STATE.username ? bodyUsername : (secureState.username || defaultUsername);
     var baseInput = createInput("url", secureState.baseUrl || config.baseUrl || getDefaultBaseUrl(), getDefaultBaseUrl());
     var pathInput = createInput("text", config.path || "", "/system/auth/login");

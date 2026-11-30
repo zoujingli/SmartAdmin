@@ -14,13 +14,13 @@ use Hyperf\Database\Commands\Ast\ModelRewriteTimestampsVisitor;
 
 use function Hyperf\Support\env;
 
-$driver = strtolower((string)env('DB_DRIVER', 'sqlite'));
+$driver = strtolower((string)env('DB_DRIVER', 'mysql'));
 $isSqlite = $driver === 'sqlite';
-$database = (string)env('DB_DATABASE', $isSqlite ? 'runtime/system.db' : 'smartadmin');
+$database = (string)env('DB_DATABASE', $isSqlite ? 'runtime/platform.db' : 'smartadmin');
 $isFileSqlite = $isSqlite && $database !== ':memory:';
 
 if ($isFileSqlite && !str_starts_with($database, '/')) {
-    $database = runpath('runtime/system.db');
+    $database = runpath('runtime/platform.db');
 }
 if ($isFileSqlite) {
     // 二进制模式没有源码包装器，首次执行 release install/restore 时按需补齐空库文件。
@@ -58,7 +58,7 @@ $connection = [
 ];
 
 if (!$isSqlite) {
-    // 显式配置 MySQL 时保留原连接参数；默认 SQLite 不携带 host，避免连接工厂按多主机模式解析。
+    // MySQL 是标准运行库。SQLite 仅在显式指定 DB_DRIVER=sqlite 时启用兼容连接。
     $connection = array_merge($connection, [
         'host' => env('DB_HOST', 'localhost'),
         'port' => env('DB_PORT', 3306),
@@ -70,4 +70,5 @@ if (!$isSqlite) {
     ]);
 }
 
-return ['default' => $connection];
+// 独立库连接由平台公共库按客户密文配置动态建立，不再通过环境变量预注册。
+return ['default' => $connection, 'workspace_guard' => $connection];

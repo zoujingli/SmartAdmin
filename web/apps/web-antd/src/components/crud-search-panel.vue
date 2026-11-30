@@ -6,11 +6,11 @@
         <slot name="actions">
           <Space wrap>
             <Button type="primary" :disabled="searchDisabled" :loading="loading" @click="emit('search')">
-              <span class="i-lucide-search" />
+              <span class="icon-[lucide--search]" />
               {{ searchText }}
             </Button>
             <Button :disabled="loading || resetDisabled" @click="emit('reset')">
-              <span class="i-lucide-refresh-cw" />
+              <span class="icon-[lucide--refresh-cw]" />
               {{ resetText }}
             </Button>
           </Space>

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import {
   isProjectFlowProgressDemoRoute,
   routeReentry,
-  shouldPreserveModuleGuideHistory,
   shouldRebuildAccessRoutes,
 } from '../guard-routes';
 
@@ -27,23 +26,23 @@ describe('shouldRebuildAccessRoutes', () => {
   const coreRouteNames = ['Login', 'Root'];
 
   it.each([
-    '/system/asset/dashboard',
-    '/system/material/sync-log',
-    '/system/project/portal',
-    '/wechat/client/account',
+    '/platform/demo-a/dashboard',
+    '/platform/demo-b/sync-log',
+    '/platform/demo-c/portal',
+    '/platform/demo-d/account',
   ])('rebuilds backend plugin fallback routes declared by plugin.json: %s', (path) => {
     const backendPrefixes = [
-      '/system/asset',
-      '/system/material',
-      '/system/project',
-      '/wechat/client',
+      '/platform/demo-a',
+      '/platform/demo-b',
+      '/platform/demo-c',
+      '/platform/demo-d',
     ];
     const result = shouldRebuildAccessRoutes(route({
       name: 'FallbackNotFound',
       path,
     }), {
       coreRouteNames,
-      isEntryPath: (value) => value.startsWith('/system') || value.startsWith('/wechat'),
+      isEntryPath: (value) => value.startsWith('/platform'),
       // 后台插件入口来自 plugin.json apps，首跳可能早于后端菜单动态路由生成。
       isKnownAccessPath: (value) => backendPrefixes.some((prefix) => value === prefix || value.startsWith(`${prefix}/`)),
     });
@@ -52,11 +51,11 @@ describe('shouldRebuildAccessRoutes', () => {
   });
 
   it.each([
-    '/asset/dashboard',
-    '/material/sync-log',
+    '/demo-a/dashboard',
+    '/demo-b/sync-log',
     '/project/portal',
   ])('rebuilds secondary auth-entry fallback routes declared by plugins: %s', (path) => {
-    const authEntryPrefixes = ['/asset', '/material', '/project'];
+    const authEntryPrefixes = ['/demo-a', '/demo-b', '/project'];
     const result = shouldRebuildAccessRoutes(route({
       name: 'FallbackNotFound',
       path,
@@ -73,11 +72,11 @@ describe('shouldRebuildAccessRoutes', () => {
     const result = shouldRebuildAccessRoutes(route({
       matchedNames: ['Root', 'FallbackNotFound'],
       name: 'Root',
-      path: '/admin/material/region',
+      path: '/system/demo-b/region',
     }), {
       coreRouteNames: [],
-      isEntryPath: (path) => path.startsWith('/admin/material'),
-      isKnownAccessPath: (path) => path === '/admin/material/region',
+      isEntryPath: (path) => path.startsWith('/system/demo-b'),
+      isKnownAccessPath: (path) => path === '/system/demo-b/region',
     });
 
     expect(result).toBe(true);
@@ -96,7 +95,7 @@ describe('shouldRebuildAccessRoutes', () => {
     expect(shouldRebuildAccessRoutes(route({
       ignoreAccess: true,
       name: 'FallbackNotFound',
-      path: '/admin/material/region',
+      path: '/system/demo-b/region',
     }), {
       coreRouteNames,
       isEntryPath: () => true,
@@ -110,7 +109,7 @@ describe('shouldRebuildAccessRoutes', () => {
       path: '/unknown/not-exists',
     }), {
       coreRouteNames,
-      isEntryPath: (path) => path.startsWith('/admin/'),
+      isEntryPath: (path) => path.startsWith('/system/'),
       isKnownAccessPath: () => false,
     });
 
@@ -120,11 +119,11 @@ describe('shouldRebuildAccessRoutes', () => {
   it('does not rebuild deprecated paths that only match an auth-entry prefix', () => {
     const result = shouldRebuildAccessRoutes(route({
       name: 'FallbackNotFound',
-      path: '/admin/demo/deprecated',
+      path: '/system/demo/deprecated',
     }), {
       coreRouteNames,
-      isEntryPath: (path) => path.startsWith('/admin/demo'),
-      isKnownAccessPath: (path) => path === '/admin/demo/workspace',
+      isEntryPath: (path) => path.startsWith('/system/demo'),
+      isKnownAccessPath: (path) => path === '/system/demo/workspace',
     });
 
     expect(result).toBe(false);
@@ -133,13 +132,13 @@ describe('shouldRebuildAccessRoutes', () => {
   it('re-enters fallback paths without carrying stale matched or meta snapshots', () => {
     const result = routeReentry({
       hash: '#section',
-      path: '/admin/material/region',
+      path: '/system/demo-b/region',
       query: { tab: 'data' },
     });
 
     expect(result).toEqual({
       hash: '#section',
-      path: '/admin/material/region',
+      path: '/system/demo-b/region',
       query: { tab: 'data' },
       replace: true,
     });
@@ -147,22 +146,6 @@ describe('shouldRebuildAccessRoutes', () => {
     expect(result).not.toHaveProperty('meta');
   });
 
-  it('preserves module guide history when entering from /entry', () => {
-    expect(shouldPreserveModuleGuideHistory({ path: '/entry' } as RouteLocationNormalized)).toBe(true);
-    expect(shouldPreserveModuleGuideHistory({ path: '/entry?from=card' } as RouteLocationNormalized)).toBe(true);
-    expect(shouldPreserveModuleGuideHistory({ path: '/project/portal' } as RouteLocationNormalized)).toBe(false);
-
-    expect(routeReentry({
-      hash: '',
-      path: '/project/portal',
-      query: {},
-    }, { replace: false })).toEqual({
-      hash: '',
-      path: '/project/portal',
-      query: {},
-      replace: false,
-    });
-  });
 });
 
 describe('isProjectFlowProgressDemoRoute', () => {

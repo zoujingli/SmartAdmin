@@ -1,18 +1,13 @@
 {
   "name": "zoujingli/smart-plugin-system",
-  "description": "SmartAdmin system management plugin.",
-  "minimum-stability": "stable",
+  "description": "Customer system management plugin for SmartAdmin.",
+  "type": "library",
   "license": "Apache-2.0",
   "version": "1.0.0",
-  "authors": [
-    {
-      "name": "Anyon",
-      "email": "zoujingli@qq.com"
-    }
-  ],
   "require": {
-    "guzzlehttp/guzzle": "^7.0",
-    "zoujingli/smart-admin-library": "^1.0"
+    "php": ">=8.4",
+    "zoujingli/smart-admin-library": "^1.0",
+    "zoujingli/smart-plugin-platform": "^1.0"
   },
   "autoload": {
     "psr-4": {
@@ -22,6 +17,13 @@
   "extra": {
     "hyperf": {
       "config": "System\\Provider"
+    },
+    "smart": {
+      "role": "system",
+      "identity": "system",
+      "doc": "doc"
     }
-  }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true
 }

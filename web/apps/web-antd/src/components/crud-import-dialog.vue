@@ -54,7 +54,7 @@
             <div class="crud-import-dialog__section-desc">支持 .xlsx、.xls、.csv，读取第一个工作表。</div>
           </div>
           <Button :disabled="importing || parsing" @click="downloadTemplate">
-            <span class="i-lucide-download mr-1" />
+            <span class="icon-[lucide--download] mr-1" />
             下载导入模板
           </Button>
         </div>
@@ -69,7 +69,7 @@
           @remove="handleRemoveFile"
         >
           <p class="ant-upload-drag-icon">
-            <span class="i-lucide-upload-cloud crud-import-dialog__upload-icon" />
+            <span class="icon-[lucide--upload-cloud] crud-import-dialog__upload-icon" />
           </p>
           <p class="ant-upload-text">点击或拖拽文件到此处上传</p>
           <p class="ant-upload-hint">上传后会先解析并预览，不会立即写入数据。</p>

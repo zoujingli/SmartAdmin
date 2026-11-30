@@ -10,7 +10,7 @@ import archiver from 'archiver';
 export function pluginSkillArchives(viewRoots: string[]): Plugin {
   return {
     apply: 'build',
-    name: 'xadmin-plugin-skill-archives',
+    name: 'smart-plugin-skill-archives',
     async generateBundle() {
       const manifest: Record<string, { file: string; sha256: string }> = {};
       for (const viewRoot of [...viewRoots].sort()) {

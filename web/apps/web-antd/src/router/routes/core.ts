@@ -1,5 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
+import { getAuthLoginPath } from '#/api';
+
 const BasicLayout = () => import('#/layouts/basic.vue');
 /** 全局404页面 */
 const fallbackNotFoundRoute: RouteRecordRaw = {
@@ -17,17 +19,6 @@ const fallbackNotFoundRoute: RouteRecordRaw = {
 /** 基本路由，这些路由是必须存在的 */
 const coreRoutes: RouteRecordRaw[] = [
   {
-    component: () => import('#/views/_core/module-guide/index.vue'),
-    meta: {
-      hideInBreadcrumb: true,
-      hideInMenu: true,
-      hideInTab: true,
-      title: '模块入口',
-    },
-    name: 'ModuleGuide',
-    path: '/entry',
-  },
-  {
     component: BasicLayout,
     meta: {
       hideInBreadcrumb: true,
@@ -35,7 +26,7 @@ const coreRoutes: RouteRecordRaw[] = [
     },
     name: 'Root',
     path: '/',
-    redirect: '/entry',
+    redirect: () => getAuthLoginPath(),
     children: [],
   },
 ];

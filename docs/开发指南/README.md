@@ -4,9 +4,9 @@
 
 ## 你会学到什么
 
-- 如何按 Controller、Service、Mapper、Model 分层开发。
+- 如何按 Controller、Service、Model 三层开发；Mapper 只作为 Service 的数据访问。
 - 如何为接口添加 `#[Auth]` 和 `#[Logger]`。
-- 如何同步菜单、按钮和权限节点。
+- 如何声明菜单、按钮和权限节点。
 - 如何让新模块接入数据范围和租户隔离。
 - 如何把业务能力整理为本地插件模块，并声明本地 `composer.json` 与 `plugin.json` 双清单。
 - 如何编写前端 API service 和管理页面。
@@ -14,24 +14,24 @@
 
 ## 必读
 
+- [代码目录与分层标准](../架构设计/代码目录与分层标准.md)
 - [接口规范](./接口规范.md)
 - [编码规范](./编码规范.md)
 - [新模块开发](./新模块开发.md)
 - [插件开发](./插件开发.md)
 - [插件实战教程](./插件实战教程.md)
-- [智能通道标准化调用（会员授权）](./智能通道标准化调用.md)
 - [前端接入](./前端接入.md)
+- [界面与交互规范](./界面与交互规范.md)：组件选择、列表和表单、数据口径、图表、主题及逐页验收。
 
-推荐阅读顺序：先读 [新模块开发](./新模块开发.md) 理解 Controller、Service、Mapper、Model 分层，再读 [插件开发](./插件开发.md) 理解本地 path 包、Provider、`plugin.json`、菜单权限和 Web 编译期扫描机制，最后按 [插件实战教程](./插件实战教程.md) 从零完成一个 Todo 插件。
+推荐阅读顺序：先读[代码目录与分层标准](../架构设计/代码目录与分层标准.md)确认组件、目录和依赖边界，再读[新模块开发](./新模块开发.md)理解落地流程，随后阅读[插件开发](./插件开发.md)理解本地 path 包、Provider、`plugin.json`、菜单权限和 Web 编译期扫描机制，最后按[插件实战教程](./插件实战教程.md)从零完成一个 Todo 插件。
 
 ## 开发分流
 
 | 开发目标 | 推荐入口 | 必须同步 |
 |----------|----------|----------|
-| 在现有插件内新增资源 | [新模块开发](./新模块开发.md) | Controller、Service、Mapper、Model、权限节点、前端页面、接口文档 |
-| 从零新增业务插件 | [插件开发](./插件开发.md) + [插件实战教程](./插件实战教程.md) | 根 `composer.json` path 包、插件 `composer.json`、Provider、`plugin.json`、迁移、view、菜单和节点 |
+| 在现有插件内新增资源 | [新模块开发](./新模块开发.md) | Controller、Service、Model、权限节点、前端页面、接口文档；Mapper 只随 Service 的数据访问一起维护 |
+| 从零新增业务插件 | [插件开发](./插件开发.md) + [插件实战教程](./插件实战教程.md) | 根 `composer.json` path 包、插件 `composer.json`、Provider、`plugin.json`、迁移、view、清单菜单和鉴权节点 |
 | 新增插件前端页面 | [前端接入](./前端接入.md) | 页面、API service、`routes.ts`、`auth-entry.ts` 均放插件 `plugin.view_root`，不放 Web 通用壳 |
-| 接入 AI 辅助 | [智能通道标准化调用](./智能通道标准化调用.md) | AI 只返回候选内容，人工确认保存，不直接写库或自动发布 |
 | 调整接口合同 | [接口规范](./接口规范.md) + [接口文档规范](../文档维护/接口文档规范.md) | 请求/响应字段、JSONC 示例、`api-test` 调试块、错误边界和源码来源 |
 
 ## 推荐开发路径
@@ -43,8 +43,8 @@ flowchart LR
   Model --> Mapper["Mapper"]
   Mapper --> Service["Service"]
   Service --> Controller["Controller + Auth/Logger"]
-  Controller --> Menu["菜单/节点同步"]
-  Menu --> Plugin["插件清单/授权元数据"]
+  Controller --> Plugin["插件清单/授权元数据"]
+  Plugin --> Register["鉴权节点注册检查"]
   Plugin --> Web["插件 view + Web 编译期扫描"]
   Web --> Docs["文档和接口参考"]
   Docs --> Test["验证命令"]
@@ -59,7 +59,8 @@ flowchart LR
 - Model 负责表映射、fillable、hidden、关联、转换器和审计规则。
 - 前端权限码、菜单 code 和后端 `#[Auth]` code 必须一致。
 - `plugin.json` 负责菜单、权限、view、语言包、迁移和资源根声明；`Provider.php` 只做运行期装配。
-- 源码/CI 可使用 `xadmin:plugin:*` 打包、安装、备份、移除和恢复插件；发布 Phar/SFX 二进制不注册这些动态插件命令。
+- 源码/CI 可使用 `smart:plugin:*` 打包、安装、备份、移除和恢复插件；发布 Phar/SFX 二进制不注册这些动态插件命令。
+- 同类能力只保留一个权威机制，目录职责、注释和模块拆分按[代码目录与分层标准](../架构设计/代码目录与分层标准.md)执行。
 
 ## 模块接入清单
 
@@ -84,8 +85,6 @@ composer analyse
 composer test
 composer web:build
 composer release:check
-./bin/smart.php xadmin:menu:sync --dry-run --json
-./bin/smart.php xadmin:node:sync --dry-run --json
 ```
 
 ## 不要这样做
@@ -97,7 +96,7 @@ composer release:check
 - 不要把请求态、用户态、租户态存在单例 Service 属性。
 - 不要依赖前端隐藏按钮作为安全边界。
 - 不要把密码、Token、Secret、Key 写入日志、响应、导出或文档。
-- 插件新增或升级走源码合并、菜单/节点同步和前端重新构建；需要 ZIP 分发时使用 SmartAdminLibrary 提供的 `xadmin:plugin:*` 源码命令，backup 默认只备份代码，`--with-data` 才包含插件自有表，已发布二进制不支持动态安装、更新或移除插件。
+- 插件新增或升级走源码合并、清单检查、鉴权节点注册和前端重新构建；需要 ZIP 分发时使用 SmartAdminLibrary 提供的 `smart:plugin:*` 源码命令，backup 默认只备份代码，`--with-data` 才包含插件自有表，已发布二进制不支持动态安装、更新或移除插件。
 - 不要把业务插件页面、API service、`routes.ts` 或 `auth-entry.ts` 写进 `web/apps/web-antd`；Web 只维护通用壳和公共组件。
 
-最后更新：2026-05-29
+最后更新：2026-11-30

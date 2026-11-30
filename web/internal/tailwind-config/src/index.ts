@@ -1,5 +1,6 @@
 import type { Config } from 'tailwindcss';
 
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import { addDynamicIconSelectors } from '@iconify/tailwind';
@@ -21,6 +22,15 @@ packages.forEach((pkg) => {
   tailwindPackages.push(pkg.dir);
   // }
 });
+
+// 插件页面不属于 web workspace package，但会在构建期被扫描并打入主应用。
+// 单独记录插件内容路径，避免沿用 workspace package 的 src 目录约定而漏扫 stc/view。
+const pluginRoot = ['plugin', '../plugin', '../../plugin', '../../../plugin']
+  .map((relativePath) => path.resolve(process.cwd(), relativePath))
+  .find((candidate) => existsSync(candidate));
+const pluginContent = pluginRoot
+  ? [path.join(pluginRoot, '**/*.{vue,js,ts,jsx,tsx,svelte,astro,html}')]
+  : [];
 
 const shadcnUiColors = {
   accent: {
@@ -121,6 +131,7 @@ export default {
     ...tailwindPackages.map((item) =>
       path.join(item, 'src/**/*.{vue,js,ts,jsx,tsx,svelte,astro,html}'),
     ),
+    ...pluginContent,
   ],
   darkMode: 'selector',
   plugins: [

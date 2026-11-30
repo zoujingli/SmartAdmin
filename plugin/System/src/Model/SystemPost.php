@@ -12,59 +12,30 @@ declare(strict_types=1);
 namespace System\Model;
 
 use Carbon\Carbon;
-use Hyperf\Database\Model\Collection;
-use Hyperf\Database\Model\Relations\BelongsToMany;
 use Hyperf\Database\Model\SoftDeletes;
-use Library\Constants\Status;
 use Library\CoreModel;
 
 /**
  * @property int $id 主键ID
- * @property int $tenant_id 租户ID
+ * @property int $tenant_id 所属业务客户 ID，关联 system_tenant.id，必须为正数
  * @property string $code 岗位编码
  * @property string $name 岗位名称
  * @property int $sort 排序权重
  * @property int $status 状态(1启用,0禁用)
- * @property string $remark 备注
- * @property int $created_by 创建者
- * @property int $updated_by 更新者
- * @property Carbon $created_at 创建时间
- * @property Carbon $updated_at 更新时间
- * @property string $deleted_at 删除时间
- * @property null|Collection|SystemUser[] $users
- * @property string $status_text
+ * @property string $remark 备注；NULL 表示未设置
+ * @property int $created_by 创建者用户 ID，0 表示初始化或系统任务；关联 system_user.id
+ * @property int $updated_by 最后更新者用户 ID，0 表示初始化或系统任务；关联 system_user.id
+ * @property Carbon $created_at 创建时间；NULL 表示未设置；应用时区
+ * @property Carbon $updated_at 更新时间；NULL 表示未设置；应用时区
+ * @property string $deleted_at 软删除时间；NULL 表示未设置；应用时区
  */
 final class SystemPost extends CoreModel
 {
     use SoftDeletes;
 
+    protected ?string $table = 'system_post';
+
     protected array $fillable = ['id', 'tenant_id', 'code', 'name', 'sort', 'status', 'remark', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at'];
 
-    protected array $logRules = [
-        'name' => '系统岗位',
-        'title' => 'name',
-        'fields' => [
-            'code' => '岗位编码',
-            'name' => '岗位名称',
-            'sort' => '排序',
-            'status' => ['name' => '状态', 'values' => [Status::DISABLED => '禁用', Status::ENABLED => '启用']],
-            'remark' => '备注',
-        ],
-    ];
-
-    /**
-     * 岗位与用户的多对多关系。
-     */
-    public function users(): BelongsToMany
-    {
-        return $this->belongsToMany(SystemUser::class, 'system_user_post', 'post_id', 'user_id');
-    }
-
-    /**
-     * 岗位状态文本访问器。
-     */
-    public function getStatusTextAttribute(): string
-    {
-        return Status::getText((int)$this->status);
-    }
+    protected array $casts = ['id' => 'integer', 'tenant_id' => 'integer', 'sort' => 'integer', 'status' => 'integer', 'created_by' => 'integer', 'updated_by' => 'integer', 'created_at' => 'datetime', 'updated_at' => 'datetime'];
 }
